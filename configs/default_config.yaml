@@ -1,0 +1,32 @@
+# Enterprise AutoML - Default Configuration
+
+# Environment Profile
+env: "development" # [development, production, testing]
+
+# Pipeline Settings
+pipeline:
+  budget: "fast" # [fast, medium, exhaustive]
+  random_state: 42
+  test_size: 0.2
+
+# Hardware Acceleration
+compute:
+  use_gpu: auto     # Will fallback to CPU if GPU not available
+  num_threads: -1   # -1 uses all available cores
+
+# Hyperparameter Optimization
+hpo:
+  method: "random"  # [grid, random, optuna]
+  trials: 5
+  timeout_seconds: 300
+
+# Model Registry
+registry:
+  storage_path: "automl_outputs/registry"
+  metadata_file: "registry_metadata.json"
+
+# Web Server
+serving:
+  host: "0.0.0.0"
+  port: 8000
+  workers: 1

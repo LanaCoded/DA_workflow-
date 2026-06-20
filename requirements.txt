@@ -1,0 +1,34 @@
+# Core Data & ML
+numpy
+pandas
+scikit-learn
+
+# Orchestration
+langgraph
+pydantic
+
+# Advanced ML Models
+xgboost
+lightgbm
+catboost
+
+# Deep Learning & Computer Vision
+torch
+torchvision
+transformers
+Pillow
+
+# Time-Series Forecasting
+statsmodels
+prophet
+
+# Hyperparameter Optimization
+optuna
+
+# Experiment Tracking & Monitoring
+mlflow
+tensorboard
+
+# Reporting & Visualization
+Jinja2
+matplotlib

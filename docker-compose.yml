@@ -1,0 +1,22 @@
+version: '3.8'
+
+services:
+  automl-api:
+    build: 
+      context: .
+      dockerfile: Dockerfile
+    container_name: automl-enterprise-api
+    ports:
+      - "8000:8000"
+    volumes:
+      - ./automl_outputs:/app/automl_outputs
+      - ./configs:/app/configs
+    environment:
+      - ENV=production
+      - API_KEY=enterprise-secret-key-2026
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8000/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3

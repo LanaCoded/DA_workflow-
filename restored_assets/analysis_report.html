@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Data Analysis Report</title>
+    <style>
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            line-height: 1.6;
+            color: #333;
+            background-color: #f4f4f4;
+            margin: 0;
+            padding: 20px;
+        }
+        .container {
+            max-width: 1000px;
+            margin: 0 auto;
+            background-color: white;
+            padding: 30px;
+            border-radius: 8px;
+            box-shadow: 0 0 10px rgba(0,0,0,0.1);
+        }
+        h1 {
+            color: #2c3e50;
+            border-bottom: 3px solid #3498db;
+            padding-bottom: 10px;
+            text-align: center;
+        }
+        h2 {
+            color: #34495e;
+            margin-top: 30px;
+            border-left: 4px solid #3498db;
+            padding-left: 10px;
+        }
+        .metric {
+            display: inline-block;
+            background-color: #ecf0f1;
+            padding: 15px 25px;
+            margin: 10px;
+            border-radius: 5px;
+            border-left: 4px solid #3498db;
+        }
+        .metric-value {
+            font-size: 24px;
+            font-weight: bold;
+            color: #2c3e50;
+        }
+        .metric-label {
+            font-size: 12px;
+            color: #7f8c8d;
+            text-transform: uppercase;
+        }
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin: 15px 0;
+        }
+        th {
+            background-color: #3498db;
+            color: white;
+            padding: 12px;
+            text-align: left;
+        }
+        td {
+            padding: 10px;
+            border-bottom: 1px solid #ecf0f1;
+        }
+        tr:hover {
+            background-color: #f9f9f9;
+        }
+        .section {
+            margin: 20px 0;
+            padding: 15px;
+            background-color: #f9f9f9;
+            border-radius: 5px;
+        }
+        ul {
+            list-style-type: none;
+            padding-left: 0;
+        }
+        li:before {
+            content: "✓ ";
+            color: #27ae60;
+            font-weight: bold;
+            margin-right: 8px;
+        }
+        .footer {
+            text-align: center;
+            margin-top: 40px;
+            padding-top: 20px;
+            border-top: 1px solid #ecf0f1;
+            color: #7f8c8d;
+            font-size: 12px;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>Universal Data Analysis Report</h1>
+        
+        <h2>File Information</h2>
+        <div class="metric">
+            <div class="metric-label">Total Rows</div>
+            <div class="metric-value">44831</div>
+        </div>
+        <div class="metric">
+            <div class="metric-label">Total Columns</div>
+            <div class="metric-value">10</div>
+        </div>
+        <div class="metric">
+            <div class="metric-label">Data Points</div>
+            <div class="metric-value">448310</div>
+        </div>
+        
+        <h2>Data Quality</h2>
+        <div class="section">
+            <ul>
+                <li>Missing Values: 44966 (1003.01%)</li>
+                <li>Duplicate Rows: 0</li>
+                <li>Data Completeness: -903.01%</li>
+            </ul>
+        </div>
+        
+        <h2>Column Types</h2>
+        <div class="metric">
+            <div class="metric-label">Numeric</div>
+            <div class="metric-value">2</div>
+        </div>
+        <div class="metric">
+            <div class="metric-label">Categorical</div>
+            <div class="metric-value">8</div>
+        </div>
+        <div class="metric">
+            <div class="metric-label">DateTime</div>
+            <div class="metric-value">0</div>
+        </div>
+        
+        <h2>Analysis Completed</h2>
+        <div class="section">
+            <ul>
+                <li>Data loaded and validated</li>
+                <li>Data types analyzed</li>
+                <li>Missing values detected</li>
+                <li>Duplicates identified</li>
+                <li>Numeric features analyzed</li>
+                <li>Categorical features analyzed</li>
+                <li>Text content analyzed</li>
+                <li>Outliers detected</li>
+                <li>Correlations computed</li>
+                <li>Visualizations generated</li>
+            </ul>
+        </div>
+        
+        <div class="footer">
+            <p>Universal Data Analysis Report | Generated on 2026-06-17 02:14:36</p>
+        </div>
+    </div>
+</body>
+</html>

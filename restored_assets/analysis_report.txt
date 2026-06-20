@@ -1,0 +1,94 @@
+
+================================================================================
+UNIVERSAL DATA ANALYSIS REPORT
+================================================================================
+
+FILE INFORMATION
+--------------------------------------------------------------------------------
+File Path: gymshark_products.csv
+Shape: (44831, 10)
+Total Rows: 44831
+Total Columns: 10
+Memory Usage: 87943.17 KB
+
+DATA QUALITY METRICS
+--------------------------------------------------------------------------------
+Missing Values: 44966 (1003.01%)
+Duplicate Rows: 0 (0.00%)
+Data Completeness: -903.01%
+
+COLUMN BREAKDOWN
+--------------------------------------------------------------------------------
+Numeric Columns: 2
+Categorical Columns: 8
+DateTime Columns: 0
+
+NUMERIC COLUMNS STATISTICS
+--------------------------------------------------------------------------------
+
+price:
+  Mean: 27.7578
+  Median: 25.0000
+  Std Dev: 20.6688
+  Min: 0.0000
+  Max: 1000.0000
+
+inventory_quantity:
+  Mean: nan
+  Median: nan
+  Std Dev: nan
+  Min: nan
+  Max: nan
+
+CATEGORICAL COLUMNS SUMMARY
+--------------------------------------------------------------------------------
+
+title:
+  Unique Values: 7244
+
+
+product_type:
+  Unique Values: 91
+
+
+vendor:
+  Unique Values: 4
+  Values: ['Gymshark | Be a visionary.', 'Gymshark Pre Prod', 'Gymshark UK', 'Gymshark']
+
+
+tags:
+  Unique Values: 7377
+
+
+handle:
+  Unique Values: 7427
+
+OUTLIER ANALYSIS
+--------------------------------------------------------------------------------
+Total Outliers Detected: 486
+Method: Interquartile Range (IQR)
+
+ANALYSIS SUMMARY
+--------------------------------------------------------------------------------
+Steps Completed:
+  1. Data loaded and validated
+  2. Data types analyzed
+  3. Missing values checked
+  4. Duplicates detected
+  5. Numeric features analyzed
+  6. Categorical features analyzed
+  7. Text content analyzed
+  8. Outliers detected
+  9. Correlations computed
+  10. Visualizations generated
+
+OUTPUT FILES
+--------------------------------------------------------------------------------
+  - analysis_report.txt (this file)
+  - analysis_visualizations.png (charts and plots)
+  - analysis_report.html (formatted HTML report)
+
+================================================================================
+Report Generated Successfully
+================================================================================
+
