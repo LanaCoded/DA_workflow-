@@ -210,6 +210,7 @@ class AutoMLState(TypedDict):
     training_time: Optional[float]
     report: Optional[Dict[str, Any]]
     report_path: Optional[str]
+    preprocessor: Optional[Any]           # Fitted preprocessing pipeline
     analysis_steps: Annotated[List[str], operator.add]
     warnings_log: Annotated[List[str], operator.add]
     errors_log: Annotated[List[str], operator.add]
@@ -558,65 +559,293 @@ def get_gpu_info() -> Dict[str, float]:
 
 # ==================== DATA PREPROCESSING ====================
 
+class RobustLabelEncoder:
+    """Categorical encoder that is robust to unseen categories at inference time."""
+    def __init__(self):
+        self.mapping = {}
+        self.unknown_val = 0
+        
+    def fit(self, series):
+        unique_vals = pd.Series(series).dropna().unique()
+        self.mapping = {val: idx + 1 for idx, val in enumerate(sorted(unique_vals))}
+        self.unknown_val = 0
+        return self
+        
+    def transform(self, series):
+        return pd.Series(series).map(self.mapping).fillna(self.unknown_val).astype(np.float32)
+
+
+class DataPreprocessor:
+    """Robust preprocessing pipeline for tabular data."""
+    def __init__(self, target_col: Optional[str] = None, task_type: Optional[TaskType] = None):
+        self.target_col = target_col
+        self.task_type = task_type
+        
+        self.constant_cols = []
+        self.id_cols = []
+        self.text_cols = []
+        
+        # DateTime column info
+        self.date_cols = []
+        
+        # Numeric column info & imputers
+        self.numeric_cols = []
+        self.numeric_medians = {}
+        
+        # Categorical column info & encoders
+        self.cat_cols = []
+        self.cat_modes = {}
+        self.cat_encoders = {} # Dict of column_name -> RobustLabelEncoder or OneHotEncoder
+        
+        # Final scaler
+        self.scaler = StandardScaler()
+        self.feature_names = []
+        self.is_fitted = False
+        
+        # Target encoder
+        self.target_encoder = None
+        
+    def _parse_dates(self, df: pd.DataFrame) -> pd.DataFrame:
+        df = df.copy()
+        for col in self.date_cols:
+            if col in df.columns:
+                try:
+                    dt_series = pd.to_datetime(df[col], errors='coerce')
+                    # Fill missing dates using mode or a default date
+                    mode_val = self.cat_modes.get(col, pd.Timestamp('2020-01-01'))
+                    if isinstance(mode_val, str):
+                        mode_val = pd.Timestamp(mode_val)
+                    dt_series = dt_series.fillna(mode_val)
+                    
+                    df[f"{col}_year"] = dt_series.dt.year.astype(np.float32)
+                    df[f"{col}_month"] = dt_series.dt.month.astype(np.float32)
+                    df[f"{col}_day"] = dt_series.dt.day.astype(np.float32)
+                    df[f"{col}_dayofweek"] = dt_series.dt.dayofweek.astype(np.float32)
+                    df[f"{col}_hour"] = dt_series.dt.hour.astype(np.float32)
+                except Exception as e:
+                    import logging
+                    logging.getLogger('AutoML').warning(f"Failed parsing date column {col}: {e}")
+                df = df.drop(columns=[col])
+        return df
+
+    def _engineer_features(self, df: pd.DataFrame) -> pd.DataFrame:
+        df = df.copy()
+        
+        # Automated domain-aware feature engineering for tabular/numeric datasets
+        rooms_col = next((c for c in df.columns if 'room' in c.lower() and 'bedroom' not in c.lower() and c != self.target_col), None)
+        beds_col = next((c for c in df.columns if 'bedroom' in c.lower() and c != self.target_col), None)
+        pop_col = next((c for c in df.columns if ('population' in c.lower() or 'pop' in c.lower()) and c != self.target_col), None)
+        hh_col = next((c for c in df.columns if ('household' in c.lower() or 'house_holds' in c.lower()) and c != self.target_col), None)
+        
+        if rooms_col and hh_col:
+            df['rooms_per_household'] = df[rooms_col] / (df[hh_col] + 1e-5)
+        if beds_col and rooms_col:
+            df['bedrooms_per_room'] = df[beds_col] / (df[rooms_col] + 1e-5)
+        if pop_col and hh_col:
+            df['population_per_household'] = df[pop_col] / (df[hh_col] + 1e-5)
+            
+        return df
+
+    def fit(self, df: pd.DataFrame):
+        df = df.copy()
+        df = self._engineer_features(df)
+        
+        # 1. Target encoding setup
+        if self.target_col and self.target_col in df.columns:
+            if self.task_type in [TaskType.BINARY_CLASSIFICATION, TaskType.MULTICLASS_CLASSIFICATION]:
+                target_series = df[self.target_col].dropna()
+                y_arr = np.asarray(target_series)
+                if y_arr.dtype == object or str(target_series.dtype) == 'category' or not np.issubdtype(y_arr.dtype, np.integer):
+                    self.target_encoder = LabelEncoder()
+                    self.target_encoder.fit(y_arr.astype(str))
+            df = df.drop(columns=[self.target_col])
+            
+        # 2. Identify date columns
+        for col in df.columns:
+            if df[col].dtype == object or str(df[col].dtype) == 'category':
+                is_date_col = False
+                if any(x in col.lower() for x in ['date', 'time', 'timestamp']):
+                    is_date_col = True
+                else:
+                    sample = df[col].dropna().head(20)
+                    if len(sample) > 0:
+                        try:
+                            pd.to_datetime(sample, errors='raise')
+                            is_date_col = True
+                        except (ValueError, TypeError):
+                            pass
+                if is_date_col:
+                    self.date_cols.append(col)
+                    # Mode of date
+                    try:
+                        dt_series = pd.to_datetime(df[col], errors='coerce')
+                        mode_val = dt_series.mode()
+                        self.cat_modes[col] = mode_val.iloc[0] if not mode_val.empty else pd.Timestamp('2020-01-01')
+                    except Exception:
+                        self.cat_modes[col] = pd.Timestamp('2020-01-01')
+                        
+        # Parse dates in temp df
+        df = self._parse_dates(df)
+        
+        # 3. Identify constant columns
+        for col in df.columns:
+            if df[col].nunique() <= 1:
+                self.constant_cols.append(col)
+        if self.constant_cols:
+            df = df.drop(columns=self.constant_cols)
+        
+        # 4. Identify text columns (mean length > 50) and id columns (cardinality > 50% and mean len < 50)
+        for col in df.columns:
+            if df[col].dtype == object or str(df[col].dtype) == 'category':
+                n_unique = df[col].nunique()
+                mean_len = df[col].astype(str).str.len().mean()
+                if mean_len > 50:
+                    if self.task_type != TaskType.NLP:
+                        self.text_cols.append(col)
+                elif len(df) > 20 and n_unique > 0.95 * len(df):
+                    self.id_cols.append(col)
+                    
+        drop_cols = [c for c in self.text_cols + self.id_cols if c in df.columns]
+        if drop_cols:
+            df = df.drop(columns=drop_cols)
+        
+        # 5. Group columns by numeric vs categorical
+        self.numeric_cols = df.select_dtypes(include=[np.number]).columns.tolist()
+        self.cat_cols = df.select_dtypes(include=['object', 'category', 'bool']).columns.tolist()
+        
+        # 6. Fit numerical imputers (medians)
+        for col in self.numeric_cols:
+            self.numeric_medians[col] = float(df[col].median()) if not df[col].isnull().all() else 0.0
+            
+        # 7. Fit categorical imputers (modes) and encoders
+        for col in self.cat_cols:
+            mode_series = df[col].mode()
+            self.cat_modes[col] = mode_series.iloc[0] if not mode_series.empty else 'unknown'
+            
+            # Encoder
+            cardinality = df[col].nunique()
+            if cardinality <= 10:
+                # OneHotEncoder
+                encoder = OneHotEncoder(handle_unknown='ignore', sparse_output=False, dtype=np.float32)
+                encoder.fit(df[[col]].fillna(self.cat_modes[col]).astype(str))
+                self.cat_encoders[col] = encoder
+            else:
+                # Robust Label Encoder
+                encoder = RobustLabelEncoder()
+                encoder.fit(df[col].fillna(self.cat_modes[col]).astype(str))
+                self.cat_encoders[col] = encoder
+                
+        # 8. Transform to construct feature names and fit scaler
+        X_temp = self._transform_features(df)
+        self.scaler.fit(X_temp)
+        self.is_fitted = True
+        return self
+        
+    def _transform_features(self, df: pd.DataFrame) -> np.ndarray:
+        parts = []
+        feature_names = []
+        
+        # Process numerical
+        if self.numeric_cols:
+            num_df = df[self.numeric_cols].copy()
+            for col in self.numeric_cols:
+                num_df[col] = num_df[col].fillna(self.numeric_medians[col])
+            parts.append(num_df.values.astype(np.float32))
+            feature_names.extend(self.numeric_cols)
+            
+        # Process categorical
+        for col in self.cat_cols:
+            if col in df.columns:
+                series_imputed = df[col].fillna(self.cat_modes[col]).astype(str)
+                encoder = self.cat_encoders[col]
+                if isinstance(encoder, OneHotEncoder):
+                    encoded = encoder.transform(series_imputed.to_frame())
+                    parts.append(encoded)
+                    cats = encoder.categories_[0]
+                    feature_names.extend([f"{col}_{cat}" for cat in cats])
+                else:
+                    # RobustLabelEncoder
+                    encoded = np.asarray(encoder.transform(series_imputed)).reshape(-1, 1).astype(np.float32)
+                    parts.append(encoded)
+                    feature_names.append(col)
+                    
+        if not parts:
+            raise ValueError("No features remaining after preprocessing")
+            
+        X = np.hstack(parts)
+        if not self.is_fitted:
+            self.feature_names = feature_names
+        return X
+        
+    def transform(self, df: pd.DataFrame) -> np.ndarray:
+        if not self.is_fitted:
+            raise ValueError("DataPreprocessor must be fitted before transforming data")
+        df = df.copy()
+        df = self._engineer_features(df)
+        
+        # 1. Parse date columns
+        df = self._parse_dates(df)
+        
+        # 2. Drop constant, text, and ID columns
+        cols_to_drop = [c for c in self.constant_cols + self.text_cols + self.id_cols if c in df.columns]
+        if cols_to_drop:
+            df = df.drop(columns=cols_to_drop)
+            
+        # 3. Transform features
+        X = self._transform_features(df)
+        
+        # 4. Scale
+        X = self.scaler.transform(X)
+        return X
+
+    def inverse_transform(self, y):
+        """Inverse transform target predictions if classification encoder exists."""
+        if self.target_encoder is not None:
+            y_arr = np.asarray(y)
+            return self.target_encoder.inverse_transform(y_arr.astype(int))
+        return y
+
+
 def auto_preprocess(df: pd.DataFrame, target_col: Optional[str] = None,
-                    task_type: Optional[TaskType] = None) -> Tuple[np.ndarray, Optional[np.ndarray], List[str]]:
+                    task_type: Optional[TaskType] = None, return_preprocessor: bool = False):
     """
     Automatic preprocessing: handle missing values, encode categoricals, scale numerics.
 
     Returns:
-        X, y (or None for unsupervised), feature_names
+        X, y (or None for unsupervised), feature_names [, preprocessor]
     """
-    df = df.copy()
-    steps = []
-
-    # Separate target
+    # Clean target: drop rows where target is NaN
+    df_clean = df.copy()
+    if target_col and target_col in df_clean.columns:
+        df_clean = df_clean.dropna(subset=[target_col])
+        
+    preprocessor = DataPreprocessor(target_col=target_col, task_type=task_type)
+    preprocessor.fit(df_clean)
+    
+    # Transform features
+    X = preprocessor.transform(df_clean)
+    
+    # Process target
     y = None
-    if target_col and target_col in df.columns:
-        y = df[target_col].values
-        df = df.drop(columns=[target_col])
+    if target_col and target_col in df_clean.columns:
+        y = df_clean[target_col].values
+        if preprocessor.target_encoder is not None:
+            y = preprocessor.target_encoder.transform(y.astype(str))
+            
+    feature_names = preprocessor.feature_names
+    
+    # Log information
+    logger = logging.getLogger('AutoML')
+    logger.info(f"  [PREPROCESS] Fitted preprocessor. Numeric: {len(preprocessor.numeric_cols)}, Categorical: {len(preprocessor.cat_cols)}, Dates parsed: {len(preprocessor.date_cols)}")
+    if preprocessor.constant_cols:
+        logger.info(f"  [PREPROCESS] Dropped constant columns: {preprocessor.constant_cols}")
+    if preprocessor.id_cols:
+        logger.info(f"  [PREPROCESS] Dropped identifier columns: {preprocessor.id_cols}")
+    if preprocessor.text_cols:
+        logger.info(f"  [PREPROCESS] Dropped text columns: {preprocessor.text_cols}")
 
-    # Drop datetime columns (keep for timeseries separately)
-    datetime_cols = df.select_dtypes(include=['datetime64']).columns.tolist()
-    if datetime_cols:
-        df = df.drop(columns=datetime_cols)
-        steps.append(f"Dropped {len(datetime_cols)} datetime columns")
-
-    # Handle missing values
-    numeric_cols = df.select_dtypes(include=[np.number]).columns.tolist()
-    cat_cols = df.select_dtypes(include=['object', 'category']).columns.tolist()
-
-    if df.isnull().any().any():
-        df[numeric_cols] = df[numeric_cols].fillna(df[numeric_cols].median())
-        for col in cat_cols:
-            df[col] = df[col].fillna(df[col].mode().iloc[0] if not df[col].mode().empty else 'unknown')
-        steps.append("Imputed missing values (median for numeric, mode for categorical)")
-
-    # Encode categorical columns
-    if cat_cols:
-        for col in cat_cols:
-            if df[col].nunique() <= 10:
-                df = pd.get_dummies(df, columns=[col], drop_first=True)
-            else:
-                le = LabelEncoder()
-                df[col] = le.fit_transform(df[col].astype(str))
-        steps.append(f"Encoded {len(cat_cols)} categorical columns")
-
-    feature_names = df.columns.tolist()
-    X = df.values.astype(np.float32)
-
-    # Encode target if classification
-    if y is not None and task_type in [TaskType.BINARY_CLASSIFICATION, TaskType.MULTICLASS_CLASSIFICATION]:
-        y_arr = np.asarray(y)
-        if y_arr.dtype == object or str(y.dtype) == 'category' or not np.issubdtype(y_arr.dtype, np.integer):
-            le = LabelEncoder()
-            y = le.fit_transform(y_arr.astype(str))
-            steps.append("Encoded target labels")
-        else:
-            y = y_arr
-
-    for step in steps:
-        logging.getLogger('AutoML').info(f"  [PREPROCESS] {step}")
-
+    if return_preprocessor:
+        return X, y, feature_names, preprocessor
     return X, y, feature_names
 
 

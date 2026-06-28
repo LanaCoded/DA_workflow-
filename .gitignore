@@ -1,0 +1,13 @@
+# Byte-compiled / optimized / DLL files
+__pycache__/
+*.pyc
+
+# Data files and weights
+*.csv
+*.pkl
+*.json
+*.tsv
+
+# ML training logs and generated outputs
+catboost_info/
+automl_outputs/

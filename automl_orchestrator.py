@@ -31,6 +31,7 @@ from automl_models_ml import (
 )
 from automl_models_dl import DLModelFactory, get_loss_function, get_output_activation, DEVICE
 from automl_intelligent_router import IntelligentRouter, ModelRecommendation
+from automl_resilience import resilience_registry, CircuitBreakerError
 from automl_training_monitor import (
     TrainingMonitor, TrainingVisualizer, EarlyStopping,
     ClassificationMonitor, RegressionMonitor, ClusteringMonitor,
@@ -46,7 +47,7 @@ from automl_timeseries import TimeSeriesModelFactory
 
 try:
     from automl_cv import CVDataLoaderFactory
-except ImportError:
+except Exception:
     pass
 
 # ─── Optional ────────────────────────────────────────────────────────────────
@@ -216,8 +217,9 @@ class AutoMLOrchestrator:
             target_col = state.get('target_col')
             task_type = state.get('task_type')
 
-            X, y, feature_names = auto_preprocess(df, target_col, task_type)
+            X, y, feature_names, preprocessor = auto_preprocess(df, target_col, task_type, return_preprocessor=True)
             state['feature_cols'] = feature_names
+            state['preprocessor'] = preprocessor
 
             if y is not None:
                 X_train, X_test, y_train, y_test = train_test_split(
@@ -227,10 +229,6 @@ class AutoMLOrchestrator:
                                                 TaskType.MULTICLASS_CLASSIFICATION] and len(np.unique(y)) < 50
                     else None
                 )
-                # Scale
-                scaler = StandardScaler()
-                X_train = scaler.fit_transform(X_train)
-                X_test = scaler.transform(X_test)
 
                 state['X_train'] = X_train
                 state['X_test'] = X_test
@@ -238,10 +236,8 @@ class AutoMLOrchestrator:
                 state['y_test'] = y_test
                 logger.info(f"  Train: {X_train.shape} | Test: {X_test.shape}")
             else:
-                scaler = StandardScaler()
-                X_scaled = scaler.fit_transform(X)
-                state['X_train'] = X_scaled
-                logger.info(f"  Preprocessed (unsupervised): {X_scaled.shape}")
+                state['X_train'] = X
+                logger.info(f"  Preprocessed (unsupervised): {X.shape}")
 
             state['analysis_steps'] = [f"[{datetime.now().isoformat()}] Preprocessing complete: {len(feature_names)} features"]
 
@@ -285,22 +281,27 @@ class AutoMLOrchestrator:
             monitor = TrainingMonitor(model_name, task_type.value, str(LOGS_DIR))
             monitor.start()
 
-            if task_type == TaskType.CLUSTERING:
-                model.fit(X_train)
-                labels = model.labels_ if hasattr(model, 'labels_') else model.predict(X_train)
-                # Compute clustering metrics directly on training data
-                metrics = compute_clustering_metrics(X_train, labels)
-                sil = metrics.get('silhouette_score', 0.0)
-                monitor.log_metrics(1, 1, 0.0, 0.0, train_metric=sil, val_metric=sil)
-                state['metrics'] = metrics
-                logger.info(f"  Silhouette={sil:.4f} | n_clusters={len(set(labels)) - (1 if -1 in labels else 0)}")
-            elif task_type == TaskType.DIMENSIONALITY_REDUCTION:
-                X_reduced = model.fit_transform(X_train)
-                state['results']['X_reduced'] = X_reduced
-                monitor.log_metrics(1, 1, 0.0, 0.0)
-            else:
-                model.fit(X_train, y_train)
-                monitor.log_metrics(1, 1, 0.0, 0.0)
+            breaker = resilience_registry.get_breaker(f"train_{model_name}")
+            try:
+                if task_type == TaskType.CLUSTERING:
+                    breaker.call(model.fit, X_train)
+                    labels = model.labels_ if hasattr(model, 'labels_') else model.predict(X_train)
+                    # Compute clustering metrics directly on training data
+                    metrics = compute_clustering_metrics(X_train, labels)
+                    sil = metrics.get('silhouette_score', 0.0)
+                    monitor.log_metrics(1, 1, 0.0, 0.0, train_metric=sil, val_metric=sil)
+                    state['metrics'] = metrics
+                    logger.info(f"  Silhouette={sil:.4f} | n_clusters={len(set(labels)) - (1 if -1 in labels else 0)}")
+                elif task_type == TaskType.DIMENSIONALITY_REDUCTION:
+                    X_reduced = breaker.call(model.fit_transform, X_train)
+                    state['results']['X_reduced'] = X_reduced
+                    monitor.log_metrics(1, 1, 0.0, 0.0)
+                else:
+                    breaker.call(model.fit, X_train, y_train)
+                    monitor.log_metrics(1, 1, 0.0, 0.0)
+            except CircuitBreakerError as cbe:
+                logger.error(f"  [RESILIENCE] Training blocked by Circuit Breaker: {cbe}")
+                raise cbe
 
             training_time = time.time() - start
             monitor.stop()
@@ -705,7 +706,7 @@ class AutoMLOrchestrator:
             if rec is None:
                 return state
 
-            model_name = rec.name
+            model_name = state.get('model_name', rec.name)
             scoring = self._get_scoring(task_type)
             hpo_monitor = HPOVisualizationMonitor(str(LOGS_DIR / 'hpo'))
 
@@ -741,7 +742,55 @@ class AutoMLOrchestrator:
             hpo_mon.print_summary(result)
             hpo_mon.save_history(result)
 
-            state['results']['hpo'] = result.to_dict()
+            # Fit the HPO-tuned model with best params on full training set
+            model_class = self._get_model_class(model_name, task_type)
+            import inspect
+            sig = inspect.signature(model_class)
+            has_kwargs = any(p.kind == inspect.Parameter.VAR_KEYWORD for p in sig.parameters.values())
+            if has_kwargs:
+                best_params = result.best_params.copy()
+            else:
+                best_params = {k: v for k, v in result.best_params.items() if k in sig.parameters}
+
+            logger.info(f"  [HPO] Fitting final tuned {model_name} with parameters: {best_params}")
+            tuned_model = model_class(**best_params)
+            
+            start_train = time.time()
+            if task_type == TaskType.CLUSTERING:
+                tuned_model.fit(X_train)
+                labels = tuned_model.labels_ if hasattr(tuned_model, 'labels_') else tuned_model.predict(X_train)
+                metrics = compute_clustering_metrics(X_train, labels)
+            elif task_type == TaskType.DIMENSIONALITY_REDUCTION:
+                tuned_model.fit(X_train)
+                metrics = {}
+            else:
+                tuned_model.fit(X_train, y_train)
+                metrics = self._evaluate_model(tuned_model, model_name, task_type,
+                                               state.get('X_test'), state.get('y_test'), X_train, y_train)
+            training_time = time.time() - start_train
+
+            # Save the retrained model
+            tuned_model_path = str(MODELS_DIR / f'{model_name}_tuned_{datetime.now().strftime("%Y%m%d_%H%M%S")}.pkl')
+            save_model(tuned_model, tuned_model_path)
+
+            # Log HPO run to tracker
+            config = {'model': model_name, 'task': task_type.value, 'hpo': 'optuna', **best_params}
+            self.tracker.start_run(f"{model_name}_tuned_{task_type.value}", config)
+            self.tracker.log_metrics(metrics)
+            self.tracker.log_artifact(tuned_model_path)
+            self.tracker.end_run()
+
+            # Update state with tuned model parameters and object
+            state['model'] = tuned_model
+            state['model_name'] = model_name
+            state['model_path'] = tuned_model_path
+            state['metrics'] = metrics
+            state['results'].update({
+                'model_name': model_name,
+                'metrics': metrics,
+                'model_path': tuned_model_path,
+                'hpo': result.to_dict()
+            })
             state['analysis_steps'] = [f"[{datetime.now().isoformat()}] HPO complete: best_score={result.best_score:.4f}"]
             logger.info(f"  OK HPO Best Score: {result.best_score:.4f}")
 
@@ -774,20 +823,25 @@ class AutoMLOrchestrator:
                 if rec.library in ['torch', 'transformers']:
                     continue
                 model_name = rec.name
-                try:
+                breaker = resilience_registry.get_breaker(f"benchmark_{model_name}")
+                
+                def run_benchmark():
                     model = self._create_ml_model(model_name, task_type, y_train)
                     if model is None:
-                        continue
-
+                        raise ValueError(f"Could not create model: {model_name}")
+                    
                     t_start = time.time()
                     scores = cross_val_score(model, X_train, y_train, cv=5,
                                            scoring=scoring, n_jobs=-1)
                     cv_time = time.time() - t_start
 
                     model.fit(X_train, y_train)
-                    y_pred = model.predict(X_test)
                     test_metrics = self._evaluate_model(model, model_name, task_type,
                                                         X_test, y_test, X_train, y_train)
+                    return model, scores, cv_time, test_metrics
+
+                try:
+                    model, scores, cv_time, test_metrics = breaker.call(run_benchmark)
                     primary_metric = list(test_metrics.values())[0] if test_metrics else 0.0
 
                     leaderboard.append({
@@ -801,6 +855,9 @@ class AutoMLOrchestrator:
                     logger.info(
                         f"  {model_name:<30} CV: {scores.mean():.4f} ± {scores.std():.4f} | Test: {primary_metric:.4f}"
                     )
+                except CircuitBreakerError as cbe:
+                    logger.warning(f"  [RESILIENCE] Skip benchmarking {model_name} because the circuit breaker is TRIPPED: {cbe}")
+                    continue
                 except Exception as e:
                     logger.warning(f"  Benchmark failed for {model_name}: {e}")
                     continue
@@ -889,15 +946,52 @@ class AutoMLOrchestrator:
 
     def _get_model_class(self, model_name: str, task_type: TaskType):
         """Get model class for HPO."""
-        from sklearn.ensemble import RandomForestClassifier, RandomForestRegressor, GradientBoostingClassifier, GradientBoostingRegressor
-        from sklearn.linear_model import LogisticRegression, Ridge
-        classes = {
-            'random_forest': RandomForestClassifier if task_type != TaskType.REGRESSION else RandomForestRegressor,
-            'gradient_boosting': GradientBoostingClassifier if task_type != TaskType.REGRESSION else GradientBoostingRegressor,
-            'logistic_regression': LogisticRegression,
-            'ridge_regression': Ridge,
-        }
-        return classes.get(model_name, RandomForestClassifier)
+        is_regression = task_type == TaskType.REGRESSION
+        
+        if model_name == 'random_forest':
+            from sklearn.ensemble import RandomForestClassifier, RandomForestRegressor
+            return RandomForestRegressor if is_regression else RandomForestClassifier
+        elif model_name == 'gradient_boosting':
+            from sklearn.ensemble import GradientBoostingClassifier, GradientBoostingRegressor
+            return GradientBoostingRegressor if is_regression else GradientBoostingClassifier
+        elif model_name == 'logistic_regression':
+            from sklearn.linear_model import LogisticRegression
+            return LogisticRegression
+        elif model_name == 'ridge_regression':
+            from sklearn.linear_model import Ridge
+            return Ridge
+        elif model_name == 'lasso_regression':
+            from sklearn.linear_model import Lasso
+            return Lasso
+        elif model_name == 'svr':
+            if is_regression:
+                from sklearn.svm import SVR
+                return SVR
+            else:
+                from sklearn.svm import SVC
+                return SVC
+        elif model_name == 'knn':
+            from sklearn.neighbors import KNeighborsClassifier, KNeighborsRegressor
+            return KNeighborsRegressor if is_regression else KNeighborsClassifier
+        elif model_name == 'decision_tree':
+            from sklearn.tree import DecisionTreeClassifier, DecisionTreeRegressor
+            return DecisionTreeRegressor if is_regression else DecisionTreeClassifier
+        elif model_name == 'xgboost':
+            from xgboost import XGBClassifier, XGBRegressor
+            return XGBRegressor if is_regression else XGBClassifier
+        elif model_name == 'lightgbm':
+            from lightgbm import LGBMClassifier, LGBMRegressor
+            return LGBMRegressor if is_regression else LGBMClassifier
+        elif model_name == 'catboost':
+            from catboost import CatBoostClassifier, CatBoostRegressor
+            return CatBoostRegressor if is_regression else CatBoostClassifier
+        elif model_name == 'hist_gradient_boosting':
+            from sklearn.ensemble import HistGradientBoostingClassifier, HistGradientBoostingRegressor
+            return HistGradientBoostingRegressor if is_regression else HistGradientBoostingClassifier
+            
+        # Default fallback
+        from sklearn.ensemble import RandomForestClassifier, RandomForestRegressor
+        return RandomForestRegressor if is_regression else RandomForestClassifier
 
     def _get_scoring(self, task_type: TaskType) -> str:
         """Get sklearn scoring string for a task type."""

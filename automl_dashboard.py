@@ -400,6 +400,23 @@ class UnifiedDashboard:
 
         timestamp = datetime.now().strftime('%Y-%m-%d %H:%M:%S')
 
+        stat_cards = []
+        for k, v in list(metrics.items())[:4]:
+            try:
+                val_float = float(v)
+                accent = 'warning' if val_float > 0.8 else 'primary'
+                card = (
+                    f'<div class="stat-card">'
+                    f'<div class="stat-label">{k.upper()}</div>'
+                    f'<div class="stat-value accent-{accent} mono">{val_float:.4f}</div>'
+                    f'<div class="stat-sub">Test set</div>'
+                    f'</div>'
+                )
+                stat_cards.append(card)
+            except Exception:
+                pass
+        stat_cards_html = ''.join(stat_cards)
+
         html = f"""<!DOCTYPE html>
 <html lang="en">
 <head>
@@ -544,12 +561,7 @@ class UnifiedDashboard:
       <div class="stat-value accent-success">{training_time:.1f}s</div>
       <div class="stat-sub">Wall clock time</div>
     </div>
-    {''.join(
-      f'<div class="stat-card"><div class="stat-label">{k.upper()}</div>'
-      f'<div class="stat-value accent-{'warning' if float(v) > 0.8 else 'primary'} mono">{float(v):.4f}</div>'
-      f'<div class="stat-sub">Test set</div></div>'
-      for k, v in list(metrics.items())[:4]
-    )}
+    {stat_cards_html}
     <div class="stat-card">
       <div class="stat-label">CPU</div>
       <div class="stat-value accent-violet">{stats['cpu_percent']:.0f}%</div>

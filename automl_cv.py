@@ -52,7 +52,7 @@ class CVDataLoaderFactory:
     """Factory to create train and validation DataLoaders for CV tasks."""
     
     @staticmethod
-    def get_transforms(is_train: bool, image_size: int = 224) -> transforms.Compose:
+    def get_transforms(is_train: bool, image_size: int = 224) -> 'transforms.Compose':
         """Get standard image transformations."""
         if not HAS_CV:
             raise ImportError("torchvision is required for Computer Vision tasks.")

@@ -2,6 +2,9 @@ import argparse
 import sys
 import pandas as pd
 from pathlib import Path
+
+if hasattr(sys.stdout, 'reconfigure'):
+    sys.stdout.reconfigure(encoding='utf-8', errors='replace')
 from automl_pipeline import AutoMLPipeline
 from automl_registry import registry
 import subprocess
@@ -23,7 +26,7 @@ def train_command(args):
     df = pd.read_csv(args.data)
     print(f"  [INFO] Loaded {len(df)} rows, {len(df.columns)} columns.")
     
-    pipeline = AutoMLPipeline(budget=args.budget, hpo_method='random', hpo_trials=args.trials, open_dashboard=False)
+    pipeline = AutoMLPipeline(budget=args.budget, hpo_method=args.hpo, hpo_trials=args.trials, open_dashboard=False)
     
     try:
         print("  [START] Orchestrating AutoML pipeline...")
@@ -45,7 +48,8 @@ def train_command(args):
                 metrics=state.get('metrics', {}),
                 features=state.get('feature_cols', []),
                 target=args.target,
-                tags=['cli']
+                tags=['cli'],
+                encoder_obj=state.get('preprocessor')
             )
             registry.set_production_model(model_id)
             print(f"  [REGISTRY] Model saved & set to production: {model_id}")
@@ -78,6 +82,7 @@ def main():
     train_parser.add_argument("--target", required=True, help="Target column name")
     train_parser.add_argument("--budget", default="fast", choices=["fast", "normal", "exhaustive"], help="Time budget")
     train_parser.add_argument("--trials", type=int, default=5, help="Number of HPO trials")
+    train_parser.add_argument("--hpo", default="optuna", choices=["random", "grid", "optuna"], help="HPO method")
     
     # Serve command
     serve_parser = subparsers.add_parser("serve", help="Launch the FastAPI model serving endpoint")

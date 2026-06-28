@@ -202,9 +202,36 @@ class SearchSpaceBuilder:
             'ridge_regression': lambda t: {
                 'alpha': t.suggest_float('alpha', 1e-4, 100, log=True),
             },
+            'lasso_regression': lambda t: {
+                'alpha': t.suggest_float('alpha', 1e-4, 100, log=True),
+            },
             'svm': lambda t: {
                 'C': t.suggest_float('C', 0.01, 100, log=True),
                 'gamma': t.suggest_float('gamma', 1e-6, 1.0, log=True),
+            },
+            'svr': lambda t: {
+                'C': t.suggest_float('C', 0.01, 100, log=True),
+                'epsilon': t.suggest_float('epsilon', 1e-4, 1.0, log=True),
+                'kernel': t.suggest_categorical('kernel', ['rbf', 'linear']),
+            },
+            'knn': lambda t: {
+                'n_neighbors': t.suggest_int('n_neighbors', 3, 20),
+                'weights': t.suggest_categorical('weights', ['uniform', 'distance']),
+                'metric': t.suggest_categorical('metric', ['euclidean', 'manhattan']),
+            },
+            'decision_tree': lambda t: {
+                'max_depth': t.suggest_int('max_depth', 2, 30),
+                'min_samples_split': t.suggest_int('min_samples_split', 2, 20),
+            },
+            'catboost': lambda t: {
+                'iterations': t.suggest_int('iterations', 50, 300),
+                'learning_rate': t.suggest_float('learning_rate', 1e-4, 0.5, log=True),
+                'depth': t.suggest_int('depth', 4, 10),
+            },
+            'hist_gradient_boosting': lambda t: {
+                'max_iter': t.suggest_int('max_iter', 50, 300),
+                'learning_rate': t.suggest_float('learning_rate', 1e-4, 0.5, log=True),
+                'max_depth': t.suggest_int('max_depth', 2, 15),
             },
         }
         if model_name in spaces:
@@ -385,9 +412,15 @@ class OptunaSearchNode:
         start = time.time()
         trial_history: List[Dict[str, Any]] = []
 
+        import inspect
+        sig = inspect.signature(model_class)
+        has_kwargs = any(p.kind == inspect.Parameter.VAR_KEYWORD for p in sig.parameters.values())
+
         def objective(trial):
             search_params = SearchSpaceBuilder.get_optuna_space(trial, model_name)
             params = {**model_fixed_params, **search_params}
+            if not has_kwargs:
+                params = {k: v for k, v in params.items() if k in sig.parameters}
 
             try:
                 model = model_class(**params)

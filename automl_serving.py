@@ -122,18 +122,32 @@ def predict(payload: PredictionInput, api_key: APIKey = Depends(get_api_key)):
     # Prepare Data
     df = pd.DataFrame(payload.data)
     
-    # Align features if they exist
-    if meta.features:
-        missing = [f for f in meta.features if f not in df.columns]
-        if missing:
-            raise HTTPException(status_code=400, detail=f"Missing required features: {missing}")
-        df = df[meta.features]
+    # Try using DataPreprocessor if it's stored in encoder
+    has_preprocessor = False
+    if "encoder" in artifacts:
+        encoder = artifacts["encoder"]
+        # Check if it's our DataPreprocessor class (via duck typing)
+        if hasattr(encoder, "transform") and hasattr(encoder, "numeric_cols"):
+            has_preprocessor = True
+            try:
+                X = encoder.transform(df)
+            except Exception as e:
+                logger.error(f"DataPreprocessor transform failed: {str(e)}")
+                raise HTTPException(status_code=400, detail=f"Failed to preprocess inference payload: {str(e)}")
+                
+    if not has_preprocessor:
+        # Align features if they exist (old/fallback behavior)
+        if meta.features:
+            missing = [f for f in meta.features if f not in df.columns]
+            if missing:
+                raise HTTPException(status_code=400, detail=f"Missing required features: {missing}")
+            df = df[meta.features]
+            
+        X = df.values
         
-    X = df.values
-    
-    # Apply standard preprocessing if scaler exists
-    if "scaler" in artifacts:
-        X = artifacts["scaler"].transform(X)
+        # Apply standard preprocessing if scaler exists
+        if "scaler" in artifacts:
+            X = artifacts["scaler"].transform(X)
         
     # Perform Inference
     predictions = []

@@ -20,15 +20,15 @@ def test_orchestrator_graph_execution():
     df['target'] = y
     
     # Run pipeline
-    state = orchestrator.run({'df': df, 'target_col': 'target', 'task_type': TaskType.BINARY_CLASSIFICATION})
+    state = orchestrator.run({'df': df, 'target_col': 'target', 'task_type': TaskType.BINARY_CLASSIFICATION}, include_hpo=True, include_benchmark=True)
     
     # Check output state
     assert state['model'] is not None
     
     # Ensure all nodes executed (check analysis_steps)
     steps = "\n".join(state['analysis_steps'])
-    assert "Profiling complete" in steps
-    assert "Routing complete" in steps
+    assert "Profile complete" in steps
+    assert "Routed" in steps
     assert "Preprocessing complete" in steps
-    assert "Benchmarking complete" in steps
+    assert "Benchmark complete" in steps
     assert "HPO complete" in steps

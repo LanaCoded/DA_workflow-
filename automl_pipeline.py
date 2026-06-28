@@ -28,6 +28,25 @@ OUTPUT_DIR = Path('./automl_outputs')
 OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
 
 
+def load_breast_cancer_data() -> pd.DataFrame:
+    """Load breast cancer dataset from sklearn."""
+    from sklearn.datasets import load_breast_cancer
+    data = load_breast_cancer()
+    df = pd.DataFrame(data.data, columns=data.feature_names)
+    df['target'] = data.target
+    return df
+
+
+def load_iris_data() -> pd.DataFrame:
+    """Load iris dataset from sklearn."""
+    from sklearn.datasets import load_iris
+    data = load_iris()
+    df = pd.DataFrame(data.data, columns=data.feature_names)
+    df['target'] = data.target
+    return df
+
+
+
 # ==================== DATASET GENERATORS ====================
 
 def make_regression_data(n_samples: int = 2000, n_features: int = 20) -> pd.DataFrame:
@@ -114,25 +133,6 @@ def make_nlp_data(n_samples: int = 800) -> pd.DataFrame:
         labels.append(label)
     return pd.DataFrame({'text': texts, 'label': labels})
 
-
-def load_breast_cancer_data() -> pd.DataFrame:
-    """Load the sklearn breast cancer dataset."""
-    from sklearn.datasets import load_breast_cancer
-    data = load_breast_cancer()
-    df = pd.DataFrame(data.data, columns=data.feature_names)
-    df['target'] = data.target
-    return df
-
-
-def load_iris_data() -> pd.DataFrame:
-    """Load the sklearn iris dataset."""
-    from sklearn.datasets import load_iris
-    data = load_iris()
-    df = pd.DataFrame(data.data, columns=data.feature_names)
-    df['target'] = data.target
-    return df
-
-
 # ==================== AUTOML PIPELINE ====================
 
 class AutoMLPipeline:
@@ -160,6 +160,44 @@ class AutoMLPipeline:
         )
         self.dashboard = UnifiedDashboard(str(OUTPUT_DIR / 'dashboard'))
         self._results: Dict[str, Any] = {}
+
+    def run_dataframe(self, df: pd.DataFrame, target_col: Optional[str] = None, task_type: Optional[TaskType] = None, include_hpo: bool = True, include_benchmark: bool = True) -> Dict[str, Any]:
+        """Run pipeline on any user-provided dataframe, automatically identifying task type if needed."""
+        print("\n" + "="*60)
+        print("  [START] RUNNING AutoML ON USER DATAFRAME")
+        print("="*60)
+        
+        if target_col is None:
+            # Assume last column
+            target_col = df.columns[-1]
+            print(f"  [AUTO] No target column specified. Assuming last column: '{target_col}'")
+            
+        if target_col not in df.columns:
+            raise ValueError(f"Target column '{target_col}' not found in dataframe columns: {list(df.columns)}")
+            
+        if task_type is None:
+            # Infer task type based on target column values
+            target_series = df[target_col].dropna()
+            n_unique = target_series.nunique()
+            is_numeric = np.issubdtype(target_series.dtype, np.number)
+            
+            # If not numeric, or small unique categories, or integer with low relative cardinality
+            if not is_numeric or n_unique <= 10 or (is_numeric and np.all(target_series % 1 == 0) and n_unique / len(df) < 0.05):
+                if n_unique == 2:
+                    task_type = TaskType.BINARY_CLASSIFICATION
+                else:
+                    task_type = TaskType.MULTICLASS_CLASSIFICATION
+            else:
+                task_type = TaskType.REGRESSION
+            print(f"  [AUTO] Inferred task type: {task_type.value}")
+            
+        result = self.orchestrator.run(
+            {'df': df, 'target_col': target_col, 'task_type': task_type},
+            include_hpo=include_hpo, include_benchmark=include_benchmark
+        )
+        self._save_and_launch(result, task_type.value)
+        self._results['user_dataframe'] = result
+        return result
 
     # ─── Regression Demo ──────────────────────────────────────────────────────
 
@@ -446,7 +484,8 @@ class AutoMLPipeline:
                 metrics=result.get('metrics', {}),
                 features=result.get('feature_cols', []),
                 target=result.get('target_col', ''),
-                tags=[task_name]
+                tags=[task_name],
+                encoder_obj=result.get('preprocessor')
             )
             registry.set_production_model(model_id)
             print(f"  [REGISTRY] Model registered with ID: {model_id}")
