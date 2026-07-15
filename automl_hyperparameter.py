@@ -407,18 +407,28 @@ class OptunaSearchNode:
     def optimize(self, model_class: Any, model_name: str,
                  model_fixed_params: Dict[str, Any],
                  X: np.ndarray, y: np.ndarray) -> HPOResult:
-        """Run Optuna study."""
-        self.logger.info(f"[Optuna] Starting on {model_name} — {self.n_trials} trials")
+        """Run Optuna study with parallel trials and fold pruning."""
+        self.logger.info(f"[Optuna] Starting on {model_name} — {self.n_trials} trials (n_jobs={self.n_jobs})")
         start = time.time()
         trial_history: List[Dict[str, Any]] = []
 
         import inspect
+        import threading
+        from sklearn.base import clone
+        from sklearn.metrics import get_scorer
+        
+        history_lock = threading.Lock()
         sig = inspect.signature(model_class)
         has_kwargs = any(p.kind == inspect.Parameter.VAR_KEYWORD for p in sig.parameters.values())
 
+        # If running trials in parallel, limit the inner model's CPU cores to prevent thrashing
+        fixed_params = model_fixed_params.copy()
+        if self.n_jobs > 1 and 'n_jobs' in fixed_params:
+            fixed_params['n_jobs'] = 1
+
         def objective(trial):
             search_params = SearchSpaceBuilder.get_optuna_space(trial, model_name)
-            params = {**model_fixed_params, **search_params}
+            params = {**fixed_params, **search_params}
             if not has_kwargs:
                 params = {k: v for k, v in params.items() if k in sig.parameters}
 
@@ -427,19 +437,63 @@ class OptunaSearchNode:
                 cv_obj = StratifiedKFold(n_splits=self.cv, shuffle=True, random_state=42) \
                     if self.scoring and 'accuracy' in (self.scoring or '') else \
                     KFold(n_splits=self.cv, shuffle=True, random_state=42)
-                scores = cross_val_score(model, X, y, cv=cv_obj,
-                                         scoring=self.scoring, n_jobs=self.n_jobs)
-                score = float(scores.mean())
+                
+                scorer = get_scorer(self.scoring) if self.scoring else None
+                fold_scores = []
+
+                # Manual CV loop to support early trial pruning
+                for fold_idx, (train_idx, val_idx) in enumerate(cv_obj.split(X, y)):
+                    X_train_cv, X_val_cv = X[train_idx], X[val_idx]
+                    y_train_cv, y_val_cv = y[train_idx], y[val_idx]
+                    
+                    model_fold = clone(model)
+                    model_fold.fit(X_train_cv, y_train_cv)
+                    
+                    if scorer:
+                        fold_score = float(scorer(model_fold, X_val_cv, y_val_cv))
+                    else:
+                        fold_score = float(model_fold.score(X_val_cv, y_val_cv))
+                    
+                    fold_scores.append(fold_score)
+                    current_avg = float(np.mean(fold_scores))
+                    
+                    # Report intermediate fold average to Optuna
+                    trial.report(current_avg, step=fold_idx)
+                    
+                    # Raise TrialPruned if performance is suboptimal
+                    if trial.should_prune():
+                        with history_lock:
+                            trial_history.append({
+                                'trial': trial.number, 
+                                'params': search_params, 
+                                'score': current_avg, 
+                                'pruned': True
+                            })
+                        raise optuna.TrialPruned()
+
+                score = float(np.mean(fold_scores))
+            except optuna.TrialPruned as tp:
+                raise tp
             except Exception as e:
                 self.logger.debug(f"Trial failed: {e}")
                 return float('-inf') if self.direction == 'maximize' else float('inf')
 
-            trial_history.append({'trial': trial.number, 'params': search_params, 'score': score})
+            with history_lock:
+                trial_history.append({
+                    'trial': trial.number, 
+                    'params': search_params, 
+                    'score': score, 
+                    'pruned': False
+                })
             return score
 
-        self._study = optuna.create_study(direction=self.direction, sampler=self._get_sampler())
+        # MedianPruner will stop trials performing below median at equivalent folds
+        pruner = optuna.pruners.MedianPruner(n_startup_trials=3, n_warmup_steps=1)
+        self._study = optuna.create_study(direction=self.direction, sampler=self._get_sampler(), pruner=pruner)
+        
+        # Run optimize in parallel using n_jobs
         self._study.optimize(objective, n_trials=self.n_trials, timeout=self.timeout,
-                             show_progress_bar=False)
+                             n_jobs=self.n_jobs, show_progress_bar=False)
 
         result = HPOResult(
             best_params={**model_fixed_params, **self._study.best_params},

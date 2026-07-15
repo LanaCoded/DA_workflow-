@@ -17,7 +17,7 @@ def run_all_tasks():
     print("\n\n" + "="*80)
     print(" TASK 1: TABULAR REGRESSION")
     print("="*80)
-    X, y = make_regression(n_samples=200, n_features=10, noise=0.1, random_state=42)
+    X, y = make_regression(n_samples=200, n_features=10, noise=0.1, random_state=42)  # type: ignore
     df_reg = pd.DataFrame(X, columns=[f"feature_{i}" for i in range(10)])
     df_reg['target'] = y
     pipeline.orchestrator.run({'df': df_reg, 'target_col': 'target', 'task_type': TaskType.REGRESSION})

@@ -575,11 +575,71 @@ class RobustLabelEncoder:
         return pd.Series(series).map(self.mapping).fillna(self.unknown_val).astype(np.float32)
 
 
+class FeatureSelector:
+    """Selects the most informative features using variance thresholding and univariate statistics."""
+    def __init__(self, task_type: TaskType, percentile: int = 80, variance_threshold: float = 0.0):
+        self.task_type = task_type
+        self.percentile = percentile
+        self.variance_threshold = variance_threshold
+        self.var_threshold = None
+        self.selector = None
+        self.selected_indices = None
+
+    def fit(self, X: np.ndarray, y: Optional[np.ndarray] = None):
+        if X.shape[1] <= 1:
+            self.selected_indices = np.arange(X.shape[1])
+            return self
+
+        # 1. Apply Variance Threshold
+        from sklearn.feature_selection import VarianceThreshold, SelectPercentile, f_regression, f_classif
+        try:
+            self.var_threshold = VarianceThreshold(threshold=self.variance_threshold)
+            self.var_threshold.fit(X)
+            X_var = self.var_threshold.transform(X)
+        except Exception:
+            X_var = X
+            self.var_threshold = None
+
+        if X_var.shape[1] == 0:
+            X_var = X
+
+        # 2. Apply Univariate Feature Selection (SelectPercentile)
+        if y is not None and X_var.shape[1] > 2 and self.percentile < 100:
+            score_func = f_classif if self.task_type in [TaskType.BINARY_CLASSIFICATION, TaskType.MULTICLASS_CLASSIFICATION] else f_regression
+            try:
+                self.selector = SelectPercentile(score_func=score_func, percentile=self.percentile)
+                self.selector.fit(X_var, y)
+            except Exception:
+                self.selector = None
+        else:
+            self.selector = None
+
+        # Build list of final selected indices
+        all_indices = np.arange(X.shape[1])
+        if self.var_threshold is not None:
+            all_indices = all_indices[self.var_threshold.get_support()]
+        if self.selector is not None:
+            all_indices = all_indices[self.selector.get_support()]
+            
+        self.selected_indices = all_indices
+        if len(self.selected_indices) == 0:
+            self.selected_indices = np.array([0])
+            
+        return self
+
+    def transform(self, X: np.ndarray) -> np.ndarray:
+        if self.selected_indices is None:
+            return X
+        return X[:, self.selected_indices]
+
+
 class DataPreprocessor:
     """Robust preprocessing pipeline for tabular data."""
-    def __init__(self, target_col: Optional[str] = None, task_type: Optional[TaskType] = None):
+    def __init__(self, target_col: Optional[str] = None, task_type: Optional[TaskType] = None, select_percentile: int = 100):
         self.target_col = target_col
         self.task_type = task_type
+        self.select_percentile = select_percentile
+        self.feature_selector = None
         
         self.constant_cols = []
         self.id_cols = []
@@ -649,6 +709,11 @@ class DataPreprocessor:
     def fit(self, df: pd.DataFrame):
         df = df.copy()
         df = self._engineer_features(df)
+        
+        # Capture raw target values for feature selection before dropping the target column
+        y_raw = None
+        if self.target_col and self.target_col in df.columns:
+            y_raw = df[self.target_col].values
         
         # 1. Target encoding setup
         if self.target_col and self.target_col in df.columns:
@@ -738,6 +803,30 @@ class DataPreprocessor:
         # 8. Transform to construct feature names and fit scaler
         X_temp = self._transform_features(df)
         self.scaler.fit(X_temp)
+        
+        # 9. Perform Feature Selection if configured
+        if self.select_percentile < 100 and self.task_type in [TaskType.REGRESSION, TaskType.BINARY_CLASSIFICATION, TaskType.MULTICLASS_CLASSIFICATION]:
+            y_encoded = None
+            if y_raw is not None:
+                y_encoded = y_raw
+                if self.target_encoder is not None:
+                    try:
+                        y_encoded = self.target_encoder.transform(y_raw.astype(str))
+                    except Exception:
+                        pass
+            
+            X_scaled = self.scaler.transform(X_temp)
+            self.feature_selector = FeatureSelector(
+                task_type=self.task_type,
+                percentile=self.select_percentile,
+                variance_threshold=0.01
+            )
+            self.feature_selector.fit(X_scaled, y_encoded)
+            
+            # Filter feature names to match selected feature indices
+            if self.feature_selector.selected_indices is not None:
+                self.feature_names = [self.feature_names[i] for i in self.feature_selector.selected_indices]
+                
         self.is_fitted = True
         return self
         
@@ -796,6 +885,11 @@ class DataPreprocessor:
         
         # 4. Scale
         X = self.scaler.transform(X)
+        
+        # 5. Apply Feature Selection if fitted
+        if self.feature_selector is not None:
+            X = self.feature_selector.transform(X)
+            
         return X
 
     def inverse_transform(self, y):
@@ -807,7 +901,8 @@ class DataPreprocessor:
 
 
 def auto_preprocess(df: pd.DataFrame, target_col: Optional[str] = None,
-                    task_type: Optional[TaskType] = None, return_preprocessor: bool = False):
+                    task_type: Optional[TaskType] = None, return_preprocessor: bool = False,
+                    select_percentile: int = 100):
     """
     Automatic preprocessing: handle missing values, encode categoricals, scale numerics.
 
@@ -819,7 +914,7 @@ def auto_preprocess(df: pd.DataFrame, target_col: Optional[str] = None,
     if target_col and target_col in df_clean.columns:
         df_clean = df_clean.dropna(subset=[target_col])
         
-    preprocessor = DataPreprocessor(target_col=target_col, task_type=task_type)
+    preprocessor = DataPreprocessor(target_col=target_col, task_type=task_type, select_percentile=select_percentile)
     preprocessor.fit(df_clean)
     
     # Transform features

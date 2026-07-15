@@ -1,0 +1,188 @@
+﻿python : C:\Users\Lenovo\A
+ppData\Roaming\Python\Pyth
+on314\site-packages\reques
+ts\__init__.py:113: Reques
+tsDependencyWarning: 
+urllib3 (1.26.20) or 
+chardet (7.4.3)/charset_no
+rmalizer (3.4.4) doesn't 
+match a supported version!
+At line:1 char:16
++ ... test_*.txt; python 
+-m pytest tests/ > 
+pytest_results.txt 2>&1; 
+python ...
++                 ~~~~~~~~
+~~~~~~~~~~~~~~~~~~~~~~~~~~
+~~~~~~~~~~~~~~~
+    + CategoryInfo        
+      : NotSpecified: (C  
+  :\Users\Lenovo...port   
+ ed version!:String) [    
+], RemoteException
+    + FullyQualifiedError 
+   Id : NativeCommandErr  
+  or
+ 
+  warnings.warn(
+============================= test session starts =============================
+platform win32 -- Python 3.14.0, pytest-9.0.2, pluggy-1.6.0
+rootdir: C:\Users\Lenovo\DA_workflow-
+plugins: anyio-4.12.0, dash-4.4.0, langsmith-0.7.32
+collected 70 items
+
+tests\test_core.py ....                                                  [  5%]
+tests\test_export.py ..                                                  [  8%]
+tests\test_ingestion.py ...                                              [ 12%]
+tests\test_inspector.py ....                                             [ 18%]
+tests\test_lineage.py ...                                                [ 22%]
+tests\test_models.py ..                                                  [ 25%]
+tests\test_optimizations.py ....                                         [ 31%]
+tests\test_orchestrator.py ..                                            [ 34%]
+tests\test_pytorch_datasets.py ........................................  [ 91%]
+tests\test_registry.py ..                                                [ 94%]
+tests\test_resilience.py ....                                            [100%]
+
+============================== warnings summary ===============================
+tests/test_core.py::test_auto_preprocess
+tests/test_core.py::test_data_preprocessor_robustness
+tests/test_core.py::test_data_preprocessor_robustness
+  C:\Users\Lenovo\DA_workflow-\automl_core.py:738: UserWarning: Could not infer format, so each element will be parsed individually, falling back to `dateutil`. To ensure parsing is consistent and as-expected, please specify a format.
+    pd.to_datetime(sample, errors='raise')
+
+tests/test_ingestion.py::test_ingestion_csv_loading
+  C:\Users\Lenovo\DA_workflow-\automl_ingestion.py:535: UserWarning: The argument 'infer_datetime_format' is deprecated and will be removed in a future version. A strict version of it is now the default, see https://pandas.pydata.org/pdeps/0004-consistent-to-datetime-parsing.html. You can safely remove this argument.
+    df[col] = pd.to_datetime(df[col], infer_datetime_format=True,
+
+tests/test_lineage.py: 3 warnings
+tests/test_optimizations.py: 1 warning
+tests/test_orchestrator.py: 2 warnings
+tests/test_pytorch_datasets.py: 4 warnings
+  C:\Users\Lenovo\DA_workflow-\automl_lineage.py:257: DeprecationWarning: datetime.datetime.utcnow() is deprecated and scheduled for removal in a future version. Use timezone-aware objects to represent datetimes in UTC: datetime.datetime.now(datetime.UTC).
+    f"run_{datetime.datetime.utcnow().strftime('%Y%m%d_%H%M%S')}"
+
+tests/test_lineage.py: 3 warnings
+tests/test_optimizations.py: 1 warning
+tests/test_orchestrator.py: 2 warnings
+tests/test_pytorch_datasets.py: 4 warnings
+  C:\Users\Lenovo\DA_workflow-\automl_lineage.py:266: DeprecationWarning: datetime.datetime.utcnow() is deprecated and scheduled for removal in a future version. Use timezone-aware objects to represent datetimes in UTC: datetime.datetime.now(datetime.UTC).
+    started_at=datetime.datetime.utcnow().isoformat(),
+
+tests/test_lineage.py: 3 warnings
+tests/test_optimizations.py: 10 warnings
+tests/test_orchestrator.py: 10 warnings
+tests/test_pytorch_datasets.py: 37 warnings
+  C:\Users\Lenovo\DA_workflow-\automl_lineage.py:298: DeprecationWarning: datetime.datetime.utcnow() is deprecated and scheduled for removal in a future version. Use timezone-aware objects to represent datetimes in UTC: datetime.datetime.now(datetime.UTC).
+    started_at=datetime.datetime.utcnow().isoformat(),
+
+tests/test_lineage.py: 2 warnings
+tests/test_optimizations.py: 10 warnings
+tests/test_orchestrator.py: 10 warnings
+tests/test_pytorch_datasets.py: 37 warnings
+  C:\Users\Lenovo\DA_workflow-\automl_lineage.py:322: DeprecationWarning: datetime.datetime.utcnow() is deprecated and scheduled for removal in a future version. Use timezone-aware objects to represent datetimes in UTC: datetime.datetime.now(datetime.UTC).
+    now = datetime.datetime.utcnow()
+
+tests/test_lineage.py::test_lineage_happy_path
+tests/test_optimizations.py::test_orchestrator_disk_caching
+tests/test_orchestrator.py::test_orchestrator_graph_execution
+tests/test_pytorch_datasets.py::TestAutoMLIntegration::test_iris_through_orchestrator
+tests/test_pytorch_datasets.py::TestAutoMLIntegration::test_breast_cancer_through_orchestrator
+tests/test_pytorch_datasets.py::TestAutoMLIntegration::test_synthetic_regression_through_orchestrator
+tests/test_pytorch_datasets.py::TestAutoMLIntegration::test_synthetic_audio_through_orchestrator
+  C:\Users\Lenovo\DA_workflow-\automl_lineage.py:398: DeprecationWarning: datetime.datetime.utcnow() is deprecated and scheduled for removal in a future version. Use timezone-aware objects to represent datetimes in UTC: datetime.datetime.now(datetime.UTC).
+    self._graph.completed_at = datetime.datetime.utcnow().isoformat()
+
+tests/test_lineage.py: 1 warning
+tests/test_optimizations.py: 35 warnings
+tests/test_orchestrator.py: 35 warnings
+tests/test_pytorch_datasets.py: 130 warnings
+  C:\Users\Lenovo\DA_workflow-\automl_lineage.py:202: DeprecationWarning: datetime.datetime.utcnow() is deprecated and scheduled for removal in a future version. Use timezone-aware objects to represent datetimes in UTC: datetime.datetime.now(datetime.UTC).
+    timestamp=datetime.datetime.utcnow().isoformat(),
+
+tests/test_lineage.py::test_lineage_crash_handling
+  C:\Users\Lenovo\DA_workflow-\automl_lineage.py:362: DeprecationWarning: datetime.datetime.utcnow() is deprecated and scheduled for removal in a future version. Use timezone-aware objects to represent datetimes in UTC: datetime.datetime.now(datetime.UTC).
+    now = datetime.datetime.utcnow()
+
+tests/test_models.py: 1 warning
+tests/test_optimizations.py: 5 warnings
+tests/test_orchestrator.py: 5 warnings
+tests/test_pytorch_datasets.py: 13 warnings
+  C:\Users\Lenovo\AppData\Roaming\Python\Python314\site-packages\sklearn\utils\deprecation.py:71: FutureWarning: Class PassiveAggressiveClassifier is deprecated; this is deprecated in version 1.8 and will be removed in 1.10. Use `SGDClassifier(loss='hinge', penalty=None, learning_rate='pa1', eta0=1.0)` instead.
+    warnings.warn(msg, category=FutureWarning)
+
+tests/test_models.py::test_ml_factory_regression
+tests/test_pytorch_datasets.py::TestAutoMLIntegration::test_synthetic_regression_through_orchestrator
+tests/test_pytorch_datasets.py::TestAutoMLIntegration::test_synthetic_regression_through_orchestrator
+tests/test_pytorch_datasets.py::TestAutoMLIntegration::test_synthetic_regression_through_orchestrator
+tests/test_pytorch_datasets.py::TestAutoMLIntegration::test_synthetic_regression_through_orchestrator
+  C:\Users\Lenovo\AppData\Roaming\Python\Python314\site-packages\sklearn\utils\deprecation.py:71: FutureWarning: Class PassiveAggressiveRegressor is deprecated; this is deprecated in version 1.8 and will be removed in 1.10. Use `SGDRegressor(loss='epsilon_insensitive', penalty=None, learning_rate='pa1', eta0 = 1.0)` instead.
+    warnings.warn(msg, category=FutureWarning)
+
+tests/test_optimizations.py: 3 warnings
+tests/test_orchestrator.py: 3 warnings
+tests/test_pytorch_datasets.py: 7 warnings
+  C:\Users\Lenovo\AppData\Roaming\Python\Python314\site-packages\sklearn\linear_model\_logistic.py:1184: FutureWarning: 'n_jobs' has no effect since 1.8 and will be removed in 1.10. You provided 'n_jobs=-1', please leave it unspecified.
+    warnings.warn(msg, category=FutureWarning)
+
+tests/test_pytorch_datasets.py::TestAutoMLIntegration::test_iris_through_orchestrator
+tests/test_pytorch_datasets.py::TestAutoMLIntegration::test_synthetic_audio_through_orchestrator
+  C:\Users\Lenovo\DA_workflow-\automl_evaluation.py:352: UserWarning: set_ticklabels() should only be used with a fixed number of ticks, i.e. after set_ticks() or using a FixedLocator.
+    ax3.set_xticklabels(class_names, rotation=45, ha='right'); ax3.grid(True, axis='y')
+
+tests/test_pytorch_datasets.py::TestAutoMLIntegration::test_iris_through_orchestrator
+tests/test_pytorch_datasets.py::TestAutoMLIntegration::test_synthetic_audio_through_orchestrator
+  C:\Users\Lenovo\DA_workflow-\automl_evaluation.py:373: UserWarning: set_ticklabels() should only be used with a fixed number of ticks, i.e. after set_ticks() or using a FixedLocator.
+    ax5.set_xticklabels([class_names[i] for i in unique], rotation=45, ha='right')
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+====================== 70 passed, 398 warnings in 49.14s ======================
+--- Logging error ---
+Traceback (most recent 
+call last):
+  File "C:\Users\Lenovo\DA
+_workflow-\automl_lineage.
+py", line 543, in 
+_render_plotly
+    raise ValueError("No 
+nodes to render")
+ValueError: No nodes to 
+render
+
+During handling of the 
+above exception, another 
+exception occurred:
+
+Traceback (most recent 
+call last):
+  File "C:\Python314\Lib\l
+ogging\__init__.py", line 
+1154, in emit
+    stream.write(msg + 
+self.terminator)
+    ~~~~~~~~~~~~^^^^^^^^^^
+^^^^^^^^^^^^^
+ValueError: I/O operation 
+on closed file.
+Call stack:
+  File "C:\Users\Lenovo\DA
+_workflow-\automl_lineage.
+py", line 429, in _on_exit
+    
+self.render_flowchart()
+  File "C:\Users\Lenovo\DA
+_workflow-\automl_lineage.
+py", line 478, in 
+render_flowchart
+    paths["plotly"]  = 
+self._render_plotly()
+  File "C:\Users\Lenovo\DA
+_workflow-\automl_lineage.
+py", line 700, in 
+_render_plotly
+    logger.warning(f"[LINE
+AGE] Plotly render 
+failed: {e}")
+Message: '[LINEAGE] 
+Plotly render failed: No 
+nodes to render'
+Arguments: ()

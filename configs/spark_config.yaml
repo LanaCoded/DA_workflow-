@@ -1,0 +1,31 @@
+# configs/spark_config.yaml
+# ─────────────────────────────────────────────────────────────────────────────
+# PySpark local session configuration
+# ─────────────────────────────────────────────────────────────────────────────
+
+spark:
+  # App name shown in Spark UI
+  app_name: "DA_workflow_AutoML_BigData"
+
+  # Master URL: local[*] runs locally with as many worker threads as logical cores
+  master: "local[*]"
+
+  # Driver memory allocation (adjust based on machine capacity)
+  driver_memory: "4g"
+
+  # Executor memory allocation
+  executor_memory: "4g"
+
+  # General Spark configuration parameters
+  config_params:
+    # Reduce shuffle partitions for local mode to improve performance on small tests
+    spark.sql.shuffle.partitions: "8"
+    
+    # Set default parallelism for operations
+    spark.default.parallelism: "8"
+    
+    # Compress internal temporary data
+    spark.rdd.compress: "true"
+    
+    # Optimise serialization using Kryo serializer
+    spark.serializer: "org.apache.spark.serializer.KryoSerializer"

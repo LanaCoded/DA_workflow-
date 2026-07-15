@@ -1,0 +1,49 @@
+# PyTorch Vision Model Evaluations
+
+This document contains automated end-to-end model training and validation results for larger PyTorch vision datasets inside the Enterprise AutoML ecosystem.
+
+## MNIST (Torch Vision)
+**Model Selected:** random_forest  
+**Hyperparameters:** `Default`  
+
+| Metric | Value |
+|---|---|
+| **Metric** | 0.8667 |
+| **Accuracy** | 0.8667 |
+| **Precision** | 0.8683 |
+| **Recall** | 0.8667 |
+| **F1** | 0.8655 |
+| **Kappa** | 0.8516 |
+| **Mcc** | 0.8520 |
+| **Roc auc** | 0.9933 |
+
+## Fashion MNIST (Torch Vision)
+**Model Selected:** gradient_boosting  
+**Hyperparameters:** `Default`  
+
+| Metric | Value |
+|---|---|
+| **Metric** | 0.7900 |
+| **Accuracy** | 0.7900 |
+| **Precision** | 0.7936 |
+| **Recall** | 0.7900 |
+| **F1** | 0.7902 |
+| **Kappa** | 0.7667 |
+| **Mcc** | 0.7670 |
+| **Roc auc** | 0.9741 |
+
+## Kuzushiji-MNIST (Torch Vision)
+**Model Selected:** random_forest  
+**Hyperparameters:** `Default`  
+
+| Metric | Value |
+|---|---|
+| **Metric** | 0.8233 |
+| **Accuracy** | 0.8233 |
+| **Precision** | 0.8289 |
+| **Recall** | 0.8233 |
+| **F1** | 0.8241 |
+| **Kappa** | 0.8036 |
+| **Mcc** | 0.8041 |
+| **Roc auc** | 0.9673 |
+

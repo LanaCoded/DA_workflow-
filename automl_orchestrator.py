@@ -98,8 +98,10 @@ class AutoMLOrchestrator:
         budget: str = 'medium',       # 'fast', 'medium', 'full'
         test_size: float = 0.2,
         random_state: int = 42,
+        disk_caching: bool = False,
     ):
         self.router = IntelligentRouter()
+        self.disk_caching = disk_caching
         self.evaluator = AutoEvaluator(str(EVAL_DIR))
         self.tracker = MultiExperimentTracker(
             output_dir=str(EXPERIMENTS_DIR),
@@ -113,6 +115,19 @@ class AutoMLOrchestrator:
         self.test_size = test_size
         self.random_state = random_state
         self._graph = None
+        
+        # Lineage Tracker observability
+        from automl_lineage import LineageTracker
+        self.lineage_tracker = LineageTracker(output_dir=str(OUTPUT_DIR / 'lineage'))
+
+    def _load_data_split(self, value: Any) -> Optional[np.ndarray]:
+        """Loads numpy array split from disk if path string (using memory mapping), else returns directly."""
+        if isinstance(value, str) and value.endswith('.npy'):
+            try:
+                return np.load(value, mmap_mode='r')
+            except Exception as e:
+                logger.error(f"Failed to load memory-mapped array from {value}: {e}")
+        return value
 
     # ─── Node: Load Data ──────────────────────────────────────────────────────
 
@@ -217,7 +232,15 @@ class AutoMLOrchestrator:
             target_col = state.get('target_col')
             task_type = state.get('task_type')
 
-            X, y, feature_names, preprocessor = auto_preprocess(df, target_col, task_type, return_preprocessor=True)
+            # Dynamically enable feature selection (keep top 85%) if features exceed 30
+            n_features = df.shape[1] - (1 if target_col else 0)
+            select_percentile = 85 if n_features > 30 else 100
+
+            X, y, feature_names, preprocessor = auto_preprocess(
+                df, target_col, task_type, 
+                return_preprocessor=True, 
+                select_percentile=select_percentile
+            )
             state['feature_cols'] = feature_names
             state['preprocessor'] = preprocessor
 
@@ -230,13 +253,41 @@ class AutoMLOrchestrator:
                     else None
                 )
 
-                state['X_train'] = X_train
-                state['X_test'] = X_test
-                state['y_train'] = y_train
-                state['y_test'] = y_test
+                if self.disk_caching:
+                    import uuid
+                    cache_dir = OUTPUT_DIR / 'cache'
+                    cache_dir.mkdir(parents=True, exist_ok=True)
+                    
+                    X_train_path = str(cache_dir / f"X_train_{uuid.uuid4().hex}.npy")
+                    X_test_path = str(cache_dir / f"X_test_{uuid.uuid4().hex}.npy")
+                    y_train_path = str(cache_dir / f"y_train_{uuid.uuid4().hex}.npy")
+                    y_test_path = str(cache_dir / f"y_test_{uuid.uuid4().hex}.npy")
+                    
+                    np.save(X_train_path, X_train)
+                    np.save(X_test_path, X_test)
+                    np.save(y_train_path, y_train)
+                    np.save(y_test_path, y_test)
+                    
+                    state['X_train'] = X_train_path
+                    state['X_test'] = X_test_path
+                    state['y_train'] = y_train_path
+                    state['y_test'] = y_test_path
+                else:
+                    state['X_train'] = X_train
+                    state['X_test'] = X_test
+                    state['y_train'] = y_train
+                    state['y_test'] = y_test
                 logger.info(f"  Train: {X_train.shape} | Test: {X_test.shape}")
             else:
-                state['X_train'] = X
+                if self.disk_caching:
+                    import uuid
+                    cache_dir = OUTPUT_DIR / 'cache'
+                    cache_dir.mkdir(parents=True, exist_ok=True)
+                    X_train_path = str(cache_dir / f"X_train_{uuid.uuid4().hex}.npy")
+                    np.save(X_train_path, X)
+                    state['X_train'] = X_train_path
+                else:
+                    state['X_train'] = X
                 logger.info(f"  Preprocessed (unsupervised): {X.shape}")
 
             state['analysis_steps'] = [f"[{datetime.now().isoformat()}] Preprocessing complete: {len(feature_names)} features"]
@@ -254,10 +305,10 @@ class AutoMLOrchestrator:
         try:
             task_type: TaskType = state['task_type']
             recommendations: List[ModelRecommendation] = state.get('recommendations', [])
-            X_train = state['X_train']
-            y_train = state.get('y_train')
-            X_test = state.get('X_test')
-            y_test = state.get('y_test')
+            X_train = self._load_data_split(state['X_train'])
+            y_train = self._load_data_split(state.get('y_train'))
+            X_test = self._load_data_split(state.get('X_test'))
+            y_test = self._load_data_split(state.get('y_test'))
 
             # Pick first non-DL recommendation
             rec = None
@@ -372,10 +423,10 @@ class AutoMLOrchestrator:
 
         try:
             task_type: TaskType = state['task_type']
-            X_train = state['X_train']
-            y_train = state.get('y_train')
-            X_test = state.get('X_test')
-            y_test = state.get('y_test')
+            X_train = self._load_data_split(state['X_train'])
+            y_train = self._load_data_split(state.get('y_train'))
+            X_test = self._load_data_split(state.get('X_test'))
+            y_test = self._load_data_split(state.get('y_test'))
             config: Optional[ModelConfig] = state.get('config')
 
             if config is None:
@@ -694,8 +745,8 @@ class AutoMLOrchestrator:
         logger.info(f"\n[Node: HPO — method={self.hpo_method}]")
         try:
             task_type: TaskType = state['task_type']
-            X_train = state['X_train']
-            y_train = state.get('y_train')
+            X_train = self._load_data_split(state['X_train'])
+            y_train = self._load_data_split(state.get('y_train'))
             recommendations = state.get('recommendations', [])
 
             if y_train is None:
@@ -766,7 +817,9 @@ class AutoMLOrchestrator:
             else:
                 tuned_model.fit(X_train, y_train)
                 metrics = self._evaluate_model(tuned_model, model_name, task_type,
-                                               state.get('X_test'), state.get('y_test'), X_train, y_train)
+                                               self._load_data_split(state.get('X_test')),
+                                               self._load_data_split(state.get('y_test')),
+                                               X_train, y_train)
             training_time = time.time() - start_train
 
             # Save the retrained model
@@ -807,10 +860,10 @@ class AutoMLOrchestrator:
         try:
             task_type: TaskType = state['task_type']
             recommendations: List[ModelRecommendation] = state.get('recommendations', [])
-            X_train = state['X_train']
-            y_train = state.get('y_train')
-            X_test = state.get('X_test')
-            y_test = state.get('y_test')
+            X_train = self._load_data_split(state['X_train'])
+            y_train = self._load_data_split(state.get('y_train'))
+            X_test = self._load_data_split(state.get('X_test'))
+            y_test = self._load_data_split(state.get('y_test'))
 
             if y_train is None:
                 logger.info("  Skipping benchmark for unsupervised tasks")
@@ -842,7 +895,8 @@ class AutoMLOrchestrator:
 
                 try:
                     model, scores, cv_time, test_metrics = breaker.call(run_benchmark)
-                    primary_metric = list(test_metrics.values())[0] if test_metrics else 0.0
+                    primary_key = 'rmse' if task_type == TaskType.REGRESSION else list(test_metrics.keys())[0] if test_metrics else None
+                    primary_metric = test_metrics.get(primary_key, 0.0) if primary_key else 0.0
 
                     leaderboard.append({
                         'model': model_name,
@@ -853,7 +907,7 @@ class AutoMLOrchestrator:
                         **{f'test_{k}': v for k, v in test_metrics.items()}
                     })
                     logger.info(
-                        f"  {model_name:<30} CV: {scores.mean():.4f} ± {scores.std():.4f} | Test: {primary_metric:.4f}"
+                        f"  {model_name:<30} CV: {scores.mean():.4f} ± {scores.std():.4f} | Test ({primary_key.upper() if primary_key else ''}): {primary_metric:.4f}"
                     )
                 except CircuitBreakerError as cbe:
                     logger.warning(f"  [RESILIENCE] Skip benchmarking {model_name} because the circuit breaker is TRIPPED: {cbe}")
@@ -905,7 +959,7 @@ class AutoMLOrchestrator:
             }
             import json
             report_path = str(OUTPUT_DIR / f"report_{datetime.now().strftime('%Y%m%d_%H%M%S')}.json")
-            with open(report_path, 'w') as f:
+            with open(report_path, 'w', encoding='utf-8') as f:
                 json.dump(report, f, indent=2, default=str)
 
             state['report'] = report
@@ -939,6 +993,9 @@ class AutoMLOrchestrator:
             models = ClusteringModelFactory.get_all_models()
         elif task_type == TaskType.DIMENSIONALITY_REDUCTION:
             models = DimensionalityReductionFactory.get_all_models()
+        elif task_type == TaskType.TIMESERIES_FORECASTING:
+            from automl_timeseries import TimeSeriesModelFactory
+            models = TimeSeriesModelFactory.get_all_models()
         else:
             models = ClassificationModelFactory.get_all_models()
 
@@ -946,6 +1003,83 @@ class AutoMLOrchestrator:
 
     def _get_model_class(self, model_name: str, task_type: TaskType):
         """Get model class for HPO."""
+        if task_type == TaskType.CLUSTERING:
+            if model_name == 'kmeans':
+                from sklearn.cluster import KMeans
+                return KMeans
+            elif model_name == 'minibatch_kmeans':
+                from sklearn.cluster import MiniBatchKMeans
+                return MiniBatchKMeans
+            elif model_name == 'dbscan':
+                from sklearn.cluster import DBSCAN
+                return DBSCAN
+            elif model_name == 'agglomerative':
+                from sklearn.cluster import AgglomerativeClustering
+                return AgglomerativeClustering
+            elif model_name == 'spectral':
+                from sklearn.cluster import SpectralClustering
+                return SpectralClustering
+            elif model_name == 'gaussian_mixture':
+                from sklearn.mixture import GaussianMixture
+                return GaussianMixture
+            elif model_name == 'birch':
+                from sklearn.cluster import Birch
+                return Birch
+            elif model_name == 'hdbscan':
+                try:
+                    from hdbscan import HDBSCAN
+                    return HDBSCAN
+                except ImportError:
+                    from sklearn.cluster import DBSCAN
+                    return DBSCAN
+
+        elif task_type == TaskType.DIMENSIONALITY_REDUCTION:
+            if model_name == 'pca':
+                from sklearn.decomposition import PCA
+                return PCA
+            elif model_name == 'incremental_pca':
+                from sklearn.decomposition import IncrementalPCA
+                return IncrementalPCA
+            elif model_name == 'kernel_pca':
+                from sklearn.decomposition import KernelPCA
+                return KernelPCA
+            elif model_name == 'truncated_svd':
+                from sklearn.decomposition import TruncatedSVD
+                return TruncatedSVD
+            elif model_name == 'fastica':
+                from sklearn.decomposition import FastICA
+                return FastICA
+            elif model_name == 'tsne':
+                from sklearn.manifold import TSNE
+                return TSNE
+            elif model_name == 'umap':
+                try:
+                    from umap import UMAP
+                    return UMAP
+                except ImportError:
+                    from sklearn.decomposition import PCA
+                    return PCA
+
+        elif task_type == TaskType.TIMESERIES_FORECASTING:
+            if model_name == 'arima':
+                from automl_timeseries import ARIMAForecaster
+                return ARIMAForecaster
+            elif model_name == 'sarima':
+                from automl_timeseries import SARIMAForecaster
+                return SARIMAForecaster
+            elif model_name == 'exponential_smoothing':
+                from automl_timeseries import ExponentialSmoothingForecaster
+                return ExponentialSmoothingForecaster
+            elif model_name == 'prophet':
+                from automl_timeseries import ProphetForecaster
+                return ProphetForecaster
+            elif model_name in ['xgboost_forecaster', 'lightgbm_forecaster', 'catboost_forecaster', 'gb_forecaster']:
+                from automl_timeseries import MLForecaster
+                return MLForecaster
+            elif model_name in ['lstm_forecaster', 'bilstm_forecaster', 'gru_forecaster', 'transformer_forecaster']:
+                from automl_timeseries import LSTMForecaster
+                return LSTMForecaster
+
         is_regression = task_type == TaskType.REGRESSION
         
         if model_name == 'random_forest':
@@ -1060,73 +1194,199 @@ class AutoMLOrchestrator:
     def _print_leaderboard(self, leaderboard: List[Dict[str, Any]]):
         if not leaderboard:
             return
-        print(f"  ║  {'Model':<30} {'CV Mean':>10} {'CV Std':>10} {'Time(s)':>10}  ║")
-        print(f"  ╠{'═'*70}╣")
+        print(f"\n  +- {'Model':<30} {'CV Mean':>10} {'CV Std':>10} {'Time(s)':>10} -+")
+        print(f"  +{'-'*70}+")
         for i, row in enumerate(leaderboard):
             mark = "*" if i == 0 else " "
-            print(f"  ║  {mark} {row['model']:<28} {row.get('cv_mean', 0):>10.4f} "
-                  f"{row.get('cv_std', 0):>10.4f} {row.get('cv_time_s', 0):>10.1f}  ║")
-        print(f"  ╚{'═'*70}╝\n")
+            print(f"  |  {mark} {row['model']:<28} {row.get('cv_mean', 0):>10.4f} "
+                  f"{row.get('cv_std', 0):>10.4f} {row.get('cv_time_s', 0):>10.1f}  |")
+        print(f"  +{'-'*70}+\n")
 
     def _print_final_summary(self, state: AutoMLState):
-        print(f"\n{'═'*60}")
+        print(f"\n{'='*60}")
         print(f"  AutoML Run Complete")
-        print(f"{'═'*60}")
+        print(f"{'='*60}")
         print(f"  Task:  {state.get('task_type', 'unknown')}")
         print(f"  Model: {state.get('model_name', 'unknown')}")
-        print(f"  Time:  {state.get('training_time', 0):.1f}s")
+        training_time = state.get('training_time')
+        training_time_val = float(training_time) if training_time is not None else 0.0
+        print(f"  Time:  {training_time_val:.1f}s")
         metrics = state.get('metrics', {})
         for k, v in list(metrics.items())[:5]:
-            print(f"  {k:<20} {v:.6f}")
+            if isinstance(v, (int, float)):
+                print(f"  {k:<20} {v:.6f}")
+            else:
+                print(f"  {k:<20} {v}")
         if state.get('report_path'):
             print(f"\n  [REPORT] Report: {state['report_path']}")
         if state.get('model_path'):
             print(f"  [SAVE] Model:  {state['model_path']}")
-        print(f"{'═'*60}\n")
+        print(f"{'='*60}\n")
+
+    def export_model(self, state: AutoMLState) -> AutoMLState:
+        """Node to export the best trained model in joblib and optional ONNX formats."""
+        logger.info("\n[Node: Export Model]")
+        try:
+            model = state.get("model")
+            model_name = state.get("model_name", "unknown_model")
+            task_type = state.get("task_type")
+            task_str = task_type.value if hasattr(task_type, "value") else str(task_type)
+            feature_cols = state.get("feature_cols", [])
+            feature_count = len(feature_cols)
+
+            # Determine desired formats from state or config
+            formats = state.get("export_formats", ["joblib"])
+            if not formats:
+                formats = ["joblib"]
+
+            from automl_export import ModelExporter
+            exporter = ModelExporter(output_dir=str(MODELS_DIR))
+
+            # Retrieve sample input for ONNX validation if available
+            X_sample = None
+            if "X_test" in state and state["X_test"] is not None:
+                X_test_loaded = self._load_data_split(state["X_test"])
+                if hasattr(X_test_loaded, "shape") and len(X_test_loaded) > 0:
+                    X_sample = X_test_loaded
+
+            paths = exporter.export_all(
+                model=model,
+                model_name=model_name,
+                task_type=task_str,
+                feature_count=feature_count,
+                formats=formats,
+                X_sample=X_sample
+            )
+            state["export_paths"] = paths
+            if paths.get("joblib"):
+                state["model_path"] = paths["joblib"]
+            state['analysis_steps'] = [f"[{datetime.now().isoformat()}] Model exported to: {paths}"]
+        except Exception as e:
+            logger.error(f"  [ERROR] Model export failed: {traceback.format_exc()}")
+            state["errors_log"].append(str(e))
+        return state
+
+    def inspect_model(self, state: AutoMLState) -> AutoMLState:
+        """Node to run diagnostic checks and compare model performance with SOTA."""
+        logger.info("\n[Node: Inspect Model]")
+        try:
+            model = state.get("model")
+            model_name = state.get("model_name", "unknown_model")
+            task_type = state.get("task_type")
+            task_str = task_type.value if hasattr(task_type, "value") else str(task_type)
+            metrics = state.get("metrics", {})
+            feature_names = state.get("feature_cols", [])
+
+            X_train = self._load_data_split(state.get("X_train"))
+            y_train = self._load_data_split(state.get("y_train"))
+            X_test = self._load_data_split(state.get("X_test"))
+            y_test = self._load_data_split(state.get("y_test"))
+
+            from automl_inspector import ModelInspector
+            inspector = ModelInspector(output_dir=str(EVAL_DIR / "inspection"))
+            report = inspector.inspect(
+                model=model,
+                task_type=task_str,
+                model_name=model_name,
+                metrics=metrics,
+                X_train=X_train,
+                y_train=y_train,
+                X_test=X_test,
+                y_test=y_test,
+                feature_names=feature_names
+            )
+            paths = inspector.save_report(report)
+            state["inspection_report"] = report.to_dict()
+            state["inspection_paths"] = paths
+            state['analysis_steps'] = [f"[{datetime.now().isoformat()}] Model inspection complete: overall severity = {report.overall_severity.value}"]
+        except Exception as e:
+            logger.error(f"  [ERROR] Model inspection failed: {traceback.format_exc()}")
+            state["errors_log"].append(str(e))
+        return state
 
     # ─── Build LangGraph Workflow ──────────────────────────────────────────────
 
+    def _route_preprocessing_output(self, state: AutoMLState) -> str:
+        task_type = state.get("task_type")
+        task_str = task_type.value if hasattr(task_type, "value") else str(task_type)
+        if "timeseries" in task_str.lower():
+            return "train_timeseries_model"
+        
+        recs = state.get("recommendations", [])
+        # Route to DL model if the top recommendation is torch or transformers
+        if recs and recs[0].library in ("torch", "transformers"):
+            return "train_dl_model"
+            
+        return "train_ml_model"
+
     def build_graph(self, include_hpo: bool = False, include_benchmark: bool = False):
-        """Build LangGraph StateGraph workflow."""
+        """Build LangGraph StateGraph workflow with lineage tracking and conditional routing."""
         if not HAS_LANGGRAPH:
             raise ImportError("langgraph not installed. Run: pip install langgraph")
 
+        from automl_lineage import track_node
+
         graph = StateGraph(AutoMLState)
 
-        # Add nodes
-        graph.add_node("load_data", self.load_data)
-        graph.add_node("profile_data", self.profile_data)
-        graph.add_node("recommend_models", self.recommend_models)
-        graph.add_node("preprocess", self.preprocess)
-        graph.add_node("train_ml_model", self.train_ml_model)
-        graph.add_node("generate_report", self.generate_report)
+        # Add nodes wrapped with the lineage tracking decorator
+        graph.add_node("load_data", track_node(self.lineage_tracker, "Load & Validate Data")(self.load_data))
+        graph.add_node("profile_data", track_node(self.lineage_tracker, "Profile Dataset")(self.profile_data))
+        graph.add_node("recommend_models", track_node(self.lineage_tracker, "Recommend Models")(self.recommend_models))
+        graph.add_node("preprocess", track_node(self.lineage_tracker, "Preprocess & Split")(self.preprocess))
+        
+        graph.add_node("train_ml_model", track_node(self.lineage_tracker, "Train ML Model")(self.train_ml_model))
+        graph.add_node("train_dl_model", track_node(self.lineage_tracker, "Train DL Model")(self.train_dl_model))
+        graph.add_node("train_timeseries_model", track_node(self.lineage_tracker, "Train Time-Series Model")(self.train_timeseries_model))
+        
+        graph.add_node("export_model", track_node(self.lineage_tracker, "Export Model")(self.export_model))
+        graph.add_node("inspect_model", track_node(self.lineage_tracker, "Inspect vs SOTA")(self.inspect_model))
+        graph.add_node("generate_report", track_node(self.lineage_tracker, "Generate Report")(self.generate_report))
 
         if include_hpo:
-            graph.add_node("run_hpo", self.run_hpo)
+            graph.add_node("run_hpo", track_node(self.lineage_tracker, "Hyperparameter Optimisation")(self.run_hpo))
         if include_benchmark:
-            graph.add_node("benchmark_all_models", self.benchmark_all_models)
+            graph.add_node("benchmark_all_models", track_node(self.lineage_tracker, "Benchmark Leaderboard")(self.benchmark_all_models))
 
         # Wire edges
         graph.set_entry_point("load_data")
         graph.add_edge("load_data", "profile_data")
         graph.add_edge("profile_data", "recommend_models")
         graph.add_edge("recommend_models", "preprocess")
-        graph.add_edge("preprocess", "train_ml_model")
+        
+        # Conditional routing from preprocess to training node
+        graph.add_conditional_edges(
+            "preprocess",
+            self._route_preprocessing_output,
+            {
+                "train_ml_model": "train_ml_model",
+                "train_dl_model": "train_dl_model",
+                "train_timeseries_model": "train_timeseries_model"
+            }
+        )
 
+        # Wire DL and TS outputs directly to export_model
+        graph.add_edge("train_dl_model", "export_model")
+        graph.add_edge("train_timeseries_model", "export_model")
+
+        # Wire ML training output
         if include_benchmark:
             graph.add_edge("train_ml_model", "benchmark_all_models")
             if include_hpo:
                 graph.add_edge("benchmark_all_models", "run_hpo")
-                graph.add_edge("run_hpo", "generate_report")
+                graph.add_edge("run_hpo", "export_model")
             else:
-                graph.add_edge("benchmark_all_models", "generate_report")
+                graph.add_edge("benchmark_all_models", "export_model")
         elif include_hpo:
             graph.add_edge("train_ml_model", "run_hpo")
-            graph.add_edge("run_hpo", "generate_report")
+            graph.add_edge("run_hpo", "export_model")
         else:
-            graph.add_edge("train_ml_model", "generate_report")
+            graph.add_edge("train_ml_model", "export_model")
 
+        # Post-training workflow
+        graph.add_edge("export_model", "inspect_model")
+        graph.add_edge("inspect_model", "generate_report")
         graph.add_edge("generate_report", END)
+
         self._graph = graph.compile()
         return self._graph
 
@@ -1152,25 +1412,20 @@ class AutoMLOrchestrator:
         }
         full_state.update(initial_state)
         result = graph.invoke(full_state)
+
+        # Finalise data lineage tracking
+        lineage_paths = self.lineage_tracker.finalise()
+        result["lineage_paths"] = lineage_paths
+        
         return result
 
     def run_dl_pipeline(self, initial_state: Dict[str, Any]) -> AutoMLState:
-        """Run DL-only pipeline without LangGraph."""
-        logger.info("\n[DL] Starting DL Pipeline")
-        state = initial_state.copy()
-        for step in [self.load_data, self.profile_data, self.recommend_models,
-                     self.preprocess, self.train_dl_model, self.generate_report]:
-            state = step(state)
-        return state
+        """Run DL-only pipeline (delegates to the unified LangGraph workflow)."""
+        return self.run(initial_state, include_hpo=False, include_benchmark=False)
 
     def run_timeseries_pipeline(self, initial_state: Dict[str, Any]) -> AutoMLState:
-        """Run time-series pipeline."""
-        logger.info("\n[CHART] Starting Time-Series Pipeline")
-        state = initial_state.copy()
-        for step in [self.load_data, self.profile_data, self.recommend_models,
-                     self.train_timeseries_model, self.generate_report]:
-            state = step(state)
-        return state
+        """Run time-series pipeline (delegates to the unified LangGraph workflow)."""
+        return self.run(initial_state, include_hpo=False, include_benchmark=False)
 
 
 # ─── Type hint for Any ───────────────────────────────────────────────────────

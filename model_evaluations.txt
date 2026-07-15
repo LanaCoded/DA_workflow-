@@ -1,0 +1,61 @@
+# Comprehensive Model Evaluations
+
+This document contains automated end-to-end model training and validation results across multiple modalities inside the Enterprise AutoML ecosystem.
+
+## Breast Cancer (Tabular Binary Classification)
+**Model Selected:** logistic_regression  
+**Hyperparameters:** `Default`  
+
+| Metric | Value |
+|---|---|
+| **Accuracy** | 0.9500 |
+| **Precision** | 0.9500 |
+| **Recall** | 0.9500 |
+| **F1** | 0.9500 |
+| **Kappa** | 0.8997 |
+| **Mcc** | 0.8997 |
+| **Roc auc** | 0.9900 |
+| **Pr auc** | 0.9893 |
+
+## Diabetes (Tabular Regression)
+**Model Selected:** lasso_regression  
+**Hyperparameters:** `Default`  
+
+| Metric | Value |
+|---|---|
+| **Mse** | 3135.6125 |
+| **Mae** | 44.8123 |
+| **Rmse** | 55.9965 |
+| **R2** | 0.4347 |
+| **Adj r2** | 0.4198 |
+| **Mape** | 41.3294 |
+
+## Wine (Tabular Multiclass Classification)
+**Model Selected:** logistic_regression  
+**Hyperparameters:** `Default`  
+
+| Metric | Value |
+|---|---|
+| **Accuracy** | 1.0000 |
+| **Precision** | 1.0000 |
+| **Recall** | 1.0000 |
+| **F1** | 1.0000 |
+| **Kappa** | 1.0000 |
+| **Mcc** | 1.0000 |
+| **Roc auc** | 1.0000 |
+
+## Synthetic Audio (Audio Multiclass Classification)
+**Model Selected:** naive_bayes  
+**Hyperparameters:** `Default`  
+
+| Metric | Value |
+|---|---|
+| **Metric** | 0.7500 |
+| **Accuracy** | 0.7500 |
+| **Precision** | 0.7805 |
+| **Recall** | 0.7500 |
+| **F1** | 0.7482 |
+| **Kappa** | 0.6219 |
+| **Mcc** | 0.6385 |
+| **Roc auc** | 0.9234 |
+

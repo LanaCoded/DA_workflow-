@@ -1,0 +1,76 @@
+# configs/eda_config.yaml
+# ─────────────────────────────────────────────────────────────────────────────
+# EDA Agent Configuration
+# ─────────────────────────────────────────────────────────────────────────────
+
+agent:
+  # Groq model to use for the ReAct EDA agent
+  # Options: llama3-70b-8192 (best), llama3-8b-8192 (fast), mixtral-8x7b-32768 (balanced)
+  model: "llama3-70b-8192"
+
+  # Maximum number of tool calls the agent can make in one run
+  max_iterations: 14
+
+  # Mode: "full" (all 14 tools), "quick" (5 tools), "report_only" (no LLM, rule-based)
+  default_mode: "full"
+
+  # Token budget per tool output (truncated to this)
+  max_repr_len: 2000
+
+# Tool selection per mode
+tools:
+  quick:
+    - describe_dataframe
+    - check_missing_values
+    - plot_distributions
+    - feature_importance_quick
+    - data_quality_report
+  full:
+    - describe_dataframe
+    - check_missing_values
+    - check_class_balance
+    - plot_distributions
+    - plot_correlation_heatmap
+    - detect_outliers
+    - plot_target_relationships
+    - detect_multicollinearity
+    - feature_importance_quick
+    - data_quality_report
+    - suggest_feature_engineering
+    - time_series_decompose
+    - run_pairplot
+    - plot_categorical_distributions
+
+# Dashboard output settings
+dashboard:
+  # Port for Dash server (used if running as a live server instead of HTML export)
+  port: 8050
+
+  # Background colour
+  bg_color: "#0f172a"
+
+  # Accent colour for highlights
+  accent_color: "#6366F1"
+
+  # Whether to open the dashboard automatically in browser
+  auto_open: false
+
+  # Export path (relative to automl_outputs/)
+  output_dir: "eda"
+
+# Thresholds used during EDA to flag issues
+thresholds:
+  # Missing value % above which a column is flagged for potential dropping
+  missing_drop_threshold: 50.0
+
+  # Correlation above which columns are flagged as multicollinear
+  multicollinearity_threshold: 0.90
+
+  # Skewness above which log-transform is suggested
+  skewness_threshold: 1.5
+
+  # Cardinality ratio (n_unique / n_rows) above which encoding is needed
+  high_cardinality_ratio: 0.50
+
+  # Outlier percentage above which capping/removal is suggested
+  outlier_flag_threshold: 5.0

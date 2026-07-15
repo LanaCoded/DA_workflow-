@@ -111,6 +111,11 @@ class ModelRegistry:
             scaler_path=scaler_path
         )
         
+        # Save individual metadata json file to make the artifact folder self-contained
+        indiv_metadata_path = os.path.join(artifact_dir, "metadata.json")
+        with open(indiv_metadata_path, 'w') as f:
+            json.dump(metadata.model_dump(), f, indent=4)
+        
         self.registry[model_id] = metadata
         self._save_registry()
         

@@ -3,6 +3,11 @@ numpy
 pandas
 scikit-learn
 
+# Ingestion & Formats
+chardet
+openpyxl
+pyarrow
+
 # Orchestration
 langgraph
 pydantic
@@ -29,6 +34,20 @@ optuna
 mlflow
 tensorboard
 
+# EDA Agent & Interactive Dashboards
+plotly
+dash
+dash-bootstrap-components
+langchain
+langchain-groq
+
+# Web UI & App
+streamlit
+streamlit-extras
+
 # Reporting & Visualization
 Jinja2
 matplotlib
+pyyaml
+joblib
+scipy

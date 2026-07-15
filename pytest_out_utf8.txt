@@ -1,0 +1,79 @@
+﻿python : C:\Users\Leno
+vo\AppData\Roaming\Pyt
+hon\Python314\site-pac
+kages\requests\__init_
+_.py:113: RequestsDepe
+ndencyWarning: 
+urllib3 (1.26.20) or 
+chardet (7.4.3)/charse
+t_normalizer (3.4.4) 
+doesn't match a 
+supported version!
+At line:1 char:1
++ python -m pytest tes
+ts/test_pytorch_datase
+ts.py -v --tb=short > 
+pytes ...
++ ~~~~~~~~~~~~~~~~~~~~
+~~~~~~~~~~~~~~~~~~~~~~
+~~~~~~~~~~~~~~~~~~~~~~
+~~~~~
+    + CategoryInfo    
+          : 
+NotSpecified: (C    
+:\Users\Lenovo...port 
+   ed 
+version!:String) [    
+], RemoteException
+    + 
+FullyQualifiedError   
+ Id : 
+NativeCommandErr    or
+ 
+  warnings.warn(
+============================= test session starts =============================
+platform win32 -- Python 3.14.0, pytest-9.0.2, pluggy-1.6.0 -- C:\Python314\python.exe
+cachedir: .pytest_cache
+rootdir: C:\Users\Lenovo\DA_workflow-
+plugins: anyio-4.12.0, dash-4.4.0, langsmith-0.7.32
+collecting ... collected 40 items
+
+tests/test_pytorch_datasets.py::TestRegistryIntegrity::test_registry_has_datasets PASSED [  2%]
+tests/test_pytorch_datasets.py::TestRegistryIntegrity::test_registry_has_all_categories PASSED [  5%]
+tests/test_pytorch_datasets.py::TestRegistryIntegrity::test_vision_category_count PASSED [  7%]
+tests/test_pytorch_datasets.py::TestRegistryIntegrity::test_tabular_category_count PASSED [ 10%]
+tests/test_pytorch_datasets.py::TestRegistryIntegrity::test_text_category_count PASSED [ 12%]
+tests/test_pytorch_datasets.py::TestRegistryIntegrity::test_audio_category_count PASSED [ 15%]
+tests/test_pytorch_datasets.py::TestRegistryIntegrity::test_timeseries_category_count PASSED [ 17%]
+tests/test_pytorch_datasets.py::TestRegistryIntegrity::test_dataset_info_fields PASSED [ 20%]
+tests/test_pytorch_datasets.py::TestRegistryIntegrity::test_get_info_by_name PASSED [ 22%]
+tests/test_pytorch_datasets.py::TestRegistryIntegrity::test_get_info_case_insensitive PASSED [ 25%]
+tests/test_pytorch_datasets.py::TestRegistryIntegrity::test_unknown_dataset_raises PASSED [ 27%]
+tests/test_pytorch_datasets.py::TestRegistryIntegrity::test_list_all_datasets_function PASSED [ 30%]
+tests/test_pytorch_datasets.py::TestTabularDatasets::test_load_iris PASSED [ 32%]
+tests/test_pytorch_datasets.py::TestTabularDatasets::test_load_breast_cancer PASSED [ 35%]
+tests/test_pytorch_datasets.py::TestTabularDatasets::test_load_wine PASSED [ 37%]
+tests/test_pytorch_datasets.py::TestTabularDatasets::test_load_digits PASSED [ 40%]
+tests/test_pytorch_datasets.py::TestTabularDatasets::test_load_diabetes PASSED [ 42%]
+tests/test_pytorch_datasets.py::TestTabularDatasets::test_load_california_housing PASSED [ 45%]
+tests/test_pytorch_datasets.py::TestTabularDatasets::test_load_iris_with_subset PASSED [ 47%]
+tests/test_pytorch_datasets.py::TestTabularDatasets::test_synthetic_classification PASSED [ 50%]
+tests/test_pytorch_datasets.py::TestTabularDatasets::test_synthetic_multiclass PASSED [ 52%]
+tests/test_pytorch_datasets.py::TestTabularDatasets::test_synthetic_regression PASSED [ 55%]
+tests/test_pytorch_datasets.py::TestTabularDatasets::test_synthetic_blobs PASSED [ 57%]
+tests/test_pytorch_datasets.py::TestTabularDatasets::test_synthetic_moons PASSED [ 60%]
+tests/test_pytorch_datasets.py::TestTabularDatasets::test_synthetic_circles PASSED [ 62%]
+tests/test_pytorch_datasets.py::TestVisionDatasets::test_fake_data_loads_instantly PASSED [ 65%]
+tests/test_pytorch_datasets.py::TestVisionDatasets::test_fake_data_has_correct_shape PASSED [ 67%]
+tests/test_pytorch_datasets.py::TestVisionDatasets::test_vision_registry_metadata_complete PASSED [ 70%]
+tests/test_pytorch_datasets.py::TestTextDatasets::test_synthetic_sentiment PASSED [ 72%]
+tests/test_pytorch_datasets.py::TestTextDatasets::test_synthetic_sentiment_text_content PASSED [ 75%]
+tests/test_pytorch_datasets.py::TestAudioDatasets::test_synthetic_audio_loads PASSED [ 77%]
+tests/test_pytorch_datasets.py::TestAudioDatasets::test_synthetic_audio_dataframe PASSED [ 80%]
+tests/test_pytorch_datasets.py::TestAudioDatasets::test_unavailable_torchaudio_datasets PASSED [ 82%]
+tests/test_pytorch_datasets.py::TestTimeseriesDatasets::test_synthetic_seasonal PASSED [ 85%]
+tests/test_pytorch_datasets.py::TestTimeseriesDatasets::test_synthetic_multivariate_ts PASSED [ 87%]
+tests/test_pytorch_datasets.py::TestTimeseriesDatasets::test_timeseries_subset PASSED [ 90%]
+tests/test_pytorch_datasets.py::TestAutoMLIntegration::test_iris_through_orchestrator PASSED [ 92%]
+tests/test_pytorch_datasets.py::TestAutoMLIntegration::test_breast_cancer_through_orchestrator PASSED [ 95%]
+tests/test_pytorch_datasets.py::TestAutoMLIntegration::test_synthetic_regression_through_orchestrator PASSED [ 97%]

@@ -1,0 +1,166 @@
+# configs/sota_benchmarks.yaml
+# ─────────────────────────────────────────────────────────────────────────────
+# SOTA (State-of-the-Art) reference table used by automl_inspector.py
+# to evaluate whether a trained model is industry-competitive.
+#
+# Structure per task:
+#   <task_type>:
+#     <metric>:
+#       achievable:  what a well-tuned standard model should reach
+#       top:         SOTA / published best result
+#       direction:   maximize | minimize
+#       source:      reference source
+#
+# Users can override any threshold by passing user_thresholds={"roc_auc": 0.95}
+# to the inspection step.
+# ─────────────────────────────────────────────────────────────────────────────
+
+binary_classification:
+  roc_auc:
+    achievable: 0.85
+    top: 0.98
+    direction: maximize
+    source: "Papers With Code — Tabular Classification Benchmarks"
+  accuracy:
+    achievable: 0.82
+    top: 0.99
+    direction: maximize
+    source: "AutoML Benchmark (Gijsbers et al. 2022)"
+  f1:
+    achievable: 0.78
+    top: 0.97
+    direction: maximize
+    source: "AutoML Benchmark (Gijsbers et al. 2022)"
+  average_precision:
+    achievable: 0.70
+    top: 0.97
+    direction: maximize
+    source: "imbalanced-learn benchmarks"
+  log_loss:
+    achievable: 0.35
+    top: 0.05
+    direction: minimize
+    source: "AutoML Benchmark"
+
+multiclass_classification:
+  accuracy:
+    achievable: 0.80
+    top: 0.99
+    direction: maximize
+    source: "Papers With Code — CIFAR-10 (tabular proxy)"
+  macro_f1:
+    achievable: 0.75
+    top: 0.98
+    direction: maximize
+    source: "AutoML Benchmark (Gijsbers et al. 2022)"
+  roc_auc:
+    achievable: 0.82
+    top: 0.99
+    direction: maximize
+    source: "AutoML Benchmark"
+
+regression:
+  r2:
+    achievable: 0.80
+    top: 0.99
+    direction: maximize
+    source: "AutoML Benchmark (Gijsbers et al. 2022)"
+  rmse:
+    achievable: null    # dataset-dependent; inspector uses relative RMSE/std ratio
+    top: null
+    direction: minimize
+    source: "domain-specific"
+  mae:
+    achievable: null
+    top: null
+    direction: minimize
+    source: "domain-specific"
+  mape:
+    achievable: 0.10    # 10% MAPE is industry-acceptable
+    top: 0.02
+    direction: minimize
+    source: "industry standard"
+
+time_series:
+  smape:
+    achievable: 0.12    # 12% SMAPE — acceptable in many domains
+    top: 0.03
+    direction: minimize
+    source: "M5 Forecasting Competition"
+  mase:
+    achievable: 1.0     # MASE < 1 = beats naive forecast
+    top: 0.5
+    direction: minimize
+    source: "M4 Competition"
+  r2:
+    achievable: 0.75
+    top: 0.98
+    direction: maximize
+    source: "Darts library benchmarks"
+
+nlp_classification:
+  accuracy:
+    achievable: 0.82
+    top: 0.97
+    direction: maximize
+    source: "GLUE Benchmark 2023"
+  macro_f1:
+    achievable: 0.78
+    top: 0.96
+    direction: maximize
+    source: "Papers With Code — SST-2, IMDb"
+  roc_auc:
+    achievable: 0.88
+    top: 0.99
+    direction: maximize
+    source: "Papers With Code — Sentiment Analysis"
+
+computer_vision:
+  accuracy:
+    achievable: 0.85
+    top: 0.999
+    direction: maximize
+    source: "Papers With Code — ImageNet / CIFAR-10"
+  top5_accuracy:
+    achievable: 0.97
+    top: 0.999
+    direction: maximize
+    source: "Papers With Code — ImageNet"
+
+clustering:
+  silhouette:
+    achievable: 0.40
+    top: 0.85
+    direction: maximize
+    source: "scikit-learn documentation benchmarks"
+  calinski_harabasz:
+    achievable: null    # dataset-dependent
+    top: null
+    direction: maximize
+    source: "domain-specific"
+  davies_bouldin:
+    achievable: 1.0
+    top: 0.3
+    direction: minimize
+    source: "scikit-learn documentation"
+
+dimensionality_reduction:
+  # DR is unsupervised — no universal metric
+  reconstruction_error:
+    achievable: null
+    top: null
+    direction: minimize
+    source: "dataset-specific"
+
+# ─────────────────────────────────────────────────────────────────────────────
+# Inspector severity thresholds
+# Used by automl_inspector.py to colour-code findings
+# ─────────────────────────────────────────────────────────────────────────────
+
+inspector_severity:
+  critical_gap_fraction: 0.30   # if metric < achievable * 0.70 → CRITICAL
+  warning_gap_fraction:  0.10   # if metric < achievable * 0.90 → WARNING
+  overfitting_threshold: 0.10   # train_score - val_score > 0.10 → OVERFITTING
+  underfitting_threshold: 0.55  # val_score < 0.55 on classification → UNDERFITTING
+  high_cv_variance:      0.05   # std(cv_scores) > 0.05 → HIGH VARIANCE
+  calibration_ece_threshold: 0.10  # ECE > 0.10 → POOR CALIBRATION

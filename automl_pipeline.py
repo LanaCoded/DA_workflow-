@@ -24,6 +24,12 @@ from automl_dashboard import UnifiedDashboard, launch_dashboard
 from automl_models_ml import get_capability_summary, AVAILABLE_LIBRARIES
 from automl_models_dl import DLModelFactory
 
+try:
+    import torch
+    HAS_TORCH = True
+except ImportError:
+    HAS_TORCH = False
+
 OUTPUT_DIR = Path('./automl_outputs')
 OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
 
@@ -146,6 +152,7 @@ class AutoMLPipeline:
         use_tensorboard: bool = False,
         use_mlflow: bool = False,
         open_dashboard: bool = True,
+        disk_caching: bool = False,
     ):
         self.budget = budget
         self.hpo_method = hpo_method
@@ -157,6 +164,7 @@ class AutoMLPipeline:
             hpo_method=hpo_method,
             hpo_trials=hpo_trials,
             budget=budget,
+            disk_caching=disk_caching,
         )
         self.dashboard = UnifiedDashboard(str(OUTPUT_DIR / 'dashboard'))
         self._results: Dict[str, Any] = {}
@@ -197,6 +205,148 @@ class AutoMLPipeline:
         )
         self._save_and_launch(result, task_type.value)
         self._results['user_dataframe'] = result
+        return result
+
+    def run_file(
+        self,
+        file_path: str,
+        task_description: str = "",
+        target_col: Optional[str] = None,
+        task_type: Optional[Union[str, TaskType]] = None,
+        run_eda: bool = True,
+        eda_mode: str = "full",
+        interactive: bool = True,
+        export_formats: Optional[List[str]] = None,
+        groq_api_key: Optional[str] = None,
+        user_thresholds: Optional[Dict[str, float]] = None,
+    ) -> Dict[str, Any]:
+        """
+        Production-grade entry point to load a file, infer task, generate execution plan,
+        run intelligent EDA, train the model, inspect performance, and export model.
+        """
+        print("\n" + "="*60)
+        print("  [START] RUNNING AutoML ON FILE")
+        print(f"  File: {file_path}")
+        print("="*60)
+
+        # 1. Ingestion
+        from automl_ingestion import DataIngestionEngine
+        ingestor = DataIngestionEngine()
+        df = ingestor.load(file_path)
+
+        # 2. Task Inference
+        from automl_task_inferencer import TaskInferencer
+        inferred_by = "user specified"
+        
+        if target_col is None and df is not None:
+            # Assume last column
+            target_col = df.columns[-1]
+            print(f"  [AUTO] Target column assumed: '{target_col}'")
+
+        if task_type is None:
+            inferencer = TaskInferencer(groq_api_key=groq_api_key)
+            inferred_task_str, conf, method = inferencer.infer(
+                description=task_description,
+                df=df,
+                target_col=target_col
+            )
+            task_type_enum = TaskType(inferred_task_str)
+            inferred_by = f"inferred via {method} (conf={conf:.2f})"
+        else:
+            if isinstance(task_type, str):
+                task_type_enum = TaskType(task_type)
+            else:
+                task_type_enum = task_type
+        
+        print(f"  [TASK] Inferred task type: {task_type_enum.value} ({inferred_by})")
+
+        # 3. Profiling & Recommendation
+        from automl_core import profile_dataset
+        profile = profile_dataset(df, target_col, task_type_enum)
+
+        recommendations = self.orchestrator.router.recommend(
+            profile, task_type_enum,
+            budget=self.budget,
+            include_dl=HAS_TORCH,
+            include_ensembles=True
+        )
+
+        # 4. Plan generation
+        from automl_planner import OrchestratorPlanner
+        planner = OrchestratorPlanner(output_dir=str(OUTPUT_DIR / "plans"))
+
+        # Retrieve SOTA reference for plan
+        from automl_inspector import SOTABenchmarkLookup, ModelInspector
+        sota_lookup = SOTABenchmarkLookup(user_thresholds=user_thresholds)
+        primary_metric = ModelInspector._get_primary_metric(task_type_enum.value)
+        sota_achievable, sota_top, _ = sota_lookup.get_threshold(task_type_enum.value, primary_metric)
+        sota_ref = f"{primary_metric.upper()} achievable ~ {sota_achievable}" if sota_achievable else "N/A"
+
+        plan = planner.generate_plan(
+            source_path=file_path,
+            task_description=task_description,
+            profile=profile,
+            recommendations=recommendations,
+            budget=self.budget,
+            include_eda=run_eda,
+            eda_mode=eda_mode,
+            include_hpo=True,
+            export_formats=export_formats or ["joblib"],
+            include_inspection=True,
+            sota_reference=sota_ref,
+            inferred_from=inferred_by,
+        )
+        planner.display_plan(plan)
+        plan_md_path, plan_json_path = planner.save_plan(plan)
+
+        if not planner.confirm(plan, interactive=interactive):
+            return {"status": "cancelled", "message": "Pipeline run cancelled by user."}
+
+        # 5. EDA Execution
+        eda_report = None
+        if run_eda:
+            from automl_eda_agent import EDAAgent
+            eda_agent = EDAAgent(groq_api_key=groq_api_key, output_dir=str(OUTPUT_DIR / "eda"))
+            eda_report = eda_agent.run(df, target_col=target_col, task_description=task_description, mode=eda_mode)
+
+        # 6. Orchestration & Run
+        initial_state = {
+            'df': df,
+            'target_col': target_col,
+            'task_type': task_type_enum,
+            'export_formats': export_formats or ["joblib"],
+        }
+        if eda_report:
+            initial_state['eda_report'] = eda_report
+            # Apply recommended feature selection if suggested
+            if eda_report.recommended_features:
+                cols_to_keep = list(set(eda_report.recommended_features + ([target_col] if target_col else [])))
+                if all(c in df.columns for c in cols_to_keep) and len(cols_to_keep) > 0:
+                    initial_state['df'] = df[cols_to_keep]
+
+        result = self.orchestrator.run(
+            initial_state,
+            include_hpo=True,
+            include_benchmark=True
+        )
+
+        # Save all output paths
+        result["output_paths"] = {
+            "plan_md": plan_md_path,
+            "plan_json": plan_json_path,
+        }
+        if eda_report:
+            result["eda_report"] = eda_report
+            if eda_report.dashboard_path:
+                result["output_paths"]["eda_dashboard"] = eda_report.dashboard_path
+        if result.get("inspection_paths"):
+            result["output_paths"].update(result["inspection_paths"])
+        if result.get("lineage_paths"):
+            result["output_paths"].update(result["lineage_paths"])
+
+        # Launch unified dashboard
+        self._save_and_launch(result, task_type_enum.value)
+        self._results['user_file'] = result
         return result
 
     # ─── Regression Demo ──────────────────────────────────────────────────────

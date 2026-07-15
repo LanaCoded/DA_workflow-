@@ -1,0 +1,65 @@
+﻿
+========================================================================
+  Enterprise AutoML ù Dataset Catalog
+========================================================================
+
+  [VISION]  27/27 available
+    [OK] mnist                          multiclass_classification           Handwritten digit recognition (0-9)  (11MB)
+    [OK] fashion_mnist                  multiclass_classification           Fashion product images (10 categories)  (26MB)
+    [OK] kmnist                         multiclass_classification           Kuzushiji-MNIST: Japanese character clas  (18MB)
+    [OK] emnist                         multiclass_classification           Extended MNIST: handwritten letters + di  (263MB)
+    [OK] qmnist                         multiclass_classification           QMNIST: Extended MNIST with additional s  (55MB)
+    [OK] cifar10                        multiclass_classification           10-class color image classification (32x  (170MB)
+    [OK] cifar100                       multiclass_classification           100-class color image classification (32  (170MB)
+    [OK] svhn                           multiclass_classification           Street View House Numbers digit classifi  (450MB)
+    [OK] stl10                          multiclass_classification           Higher-resolution (96x96) version of CIF  (2640MB)
+    [OK] flowers102                     multiclass_classification           102 flower species fine-grained classifi  (330MB)
+    [OK] food101                        multiclass_classification           101 food categories, 1000 images each  (5000MB)
+    [OK] oxford_pets                    multiclass_classification           37 pet breed classification  (800MB)
+    [OK] fgvc_aircraft                  multiclass_classification           100 aircraft model variants classificati  (2750MB)
+    [OK] stanford_cars                  multiclass_classification           196 car model classification  (1950MB)
+    [OK] dtd                            multiclass_classification           Describable Textures Dataset (47 texture  (600MB)
+    [OK] gtsrb                          multiclass_classification           German Traffic Sign Recognition Benchmar  (650MB)
+    [OK] eurosat                        multiclass_classification           Sentinel-2 satellite land use classifica  (90MB)
+    [OK] rendered_sst2                  binary_classification               Rendered SST2 sentiment as image classif  (500MB)
+    [OK] pcam                           binary_classification               PatchCamelyon: histopathology cancer det  (7500MB)
+    [OK] country211                     multiclass_classification           Geolocation: classify country from photo  (3000MB)
+    [OK] sun397                         multiclass_classification           Scene Understanding: 397 scene categorie  (37000MB)
+    [OK] caltech101                     multiclass_classification           101 object category classification  (138MB)
+    [OK] caltech256                     multiclass_classification           256 object category classification + clu  (1200MB)
+    [OK] usps                           multiclass_classification           US Postal Service handwritten digit reco  (7MB)
+    [OK] semeion                        multiclass_classification           Semeion Handwritten Digit (Italian posta  (1MB)
+    [OK] omniglot                       multiclass_classification           Few-shot learning benchmark (1623 charac  (18MB)
+    [OK] fake_data                      multiclass_classification           Procedurally generated random images (te
+
+  [TEXT]  2/2 available
+    [OK] 20newsgroups                   text_classification                 20 Newsgroups text classification  (14MB)
+    [OK] synthetic_sentiment            text_classification                 Synthetic positive/negative sentiment re
+
+  [AUDIO]  1/3 available
+    [MISSING] speechcommands                 audio_classification                Google Speech Commands keyword spotting  (2400MB)
+    [MISSING] yesno                          audio_classification                Hebrew yes/no audio classification  (4.2MB)
+    [OK] synthetic_audio                audio_classification                Synthetic audio waveform classification
+
+  [TABULAR]  15/15 available
+    [OK] iris                           multiclass_classification           Iris flower species classification (3 cl
+    [OK] breast_cancer                  binary_classification               Breast cancer Wisconsin diagnostic (bina
+    [OK] wine                           multiclass_classification           Wine cultivar classification (3 classes)
+    [OK] digits                         multiclass_classification           Handwritten digits 8x8 pixel arrays (tab
+    [OK] diabetes                       regression                          Diabetes disease progression regression
+    [OK] linnerud                       regression                          Linnerud physiological and exercise data
+    [OK] california_housing             regression                          California housing median prices regress  (0.5MB)
+    [OK] synthetic_classification       binary_classification               Synthetic binary classification (configu
+    [OK] synthetic_multiclass           multiclass_classification           Synthetic multiclass classification (5 c
+    [OK] synthetic_regression           regression                          Synthetic regression with configurable n
+    [OK] synthetic_blobs                clustering                          Synthetic gaussian blobs for clustering
+    [OK] synthetic_moons                binary_classification               Two interleaving half circles (non-linea
+    [OK] synthetic_circles              binary_classification               Concentric circles (non-linear boundary)
+    [OK] synthetic_swiss_roll           regression                          Swiss roll manifold for dim-reduction te
+    [OK] synthetic_s_curve              regression                          S-curve manifold for dim-reduction testi
+
+  [TIMESERIES]  2/2 available
+    [OK] synthetic_seasonal             timeseries_forecasting              Synthetic seasonal time-series with tren
+    [OK] synthetic_multivariate_ts      timeseries_forecasting              Synthetic multivariate time-series (5 ch
+========================================================================
+
