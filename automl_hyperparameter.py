@@ -54,29 +54,37 @@ class SearchSpaceBuilder:
 
     GRID_SPACES: Dict[str, Dict[str, List]] = {
         'random_forest': {
-            'n_estimators': [50, 100, 200],
-            'max_depth': [None, 5, 10, 20],
+            'n_estimators': [100, 200, 400, 600],
+            'max_depth': [None, 5, 10, 20, 30],
             'min_samples_split': [2, 5, 10],
+            'min_samples_leaf': [1, 2, 4],
             'max_features': ['sqrt', 'log2'],
         },
         'gradient_boosting': {
-            'n_estimators': [50, 100, 200],
-            'learning_rate': [0.01, 0.05, 0.1, 0.2],
-            'max_depth': [3, 5, 7],
-            'subsample': [0.8, 1.0],
+            'n_estimators': [100, 200, 400],
+            'learning_rate': [0.005, 0.01, 0.05, 0.1, 0.2],
+            'max_depth': [3, 5, 7, 9],
+            'subsample': [0.7, 0.8, 0.9, 1.0],
+            'min_samples_leaf': [1, 2, 5],
         },
         'xgboost': {
-            'n_estimators': [50, 100, 200],
-            'learning_rate': [0.01, 0.05, 0.1],
+            'n_estimators': [100, 200, 400],
+            'learning_rate': [0.005, 0.01, 0.05, 0.1],
             'max_depth': [3, 5, 7, 10],
             'subsample': [0.6, 0.8, 1.0],
             'colsample_bytree': [0.6, 0.8, 1.0],
+            'min_child_weight': [1, 3, 5],
+            'reg_alpha': [0, 0.01, 0.1],
+            'reg_lambda': [1.0, 1.5, 2.0],
         },
         'lightgbm': {
-            'n_estimators': [50, 100, 200],
-            'learning_rate': [0.01, 0.05, 0.1],
-            'num_leaves': [15, 31, 63],
-            'max_depth': [-1, 5, 10],
+            'n_estimators': [100, 200, 400],
+            'learning_rate': [0.005, 0.01, 0.05, 0.1],
+            'num_leaves': [15, 31, 63, 127],
+            'max_depth': [-1, 5, 10, 15],
+            'min_child_samples': [5, 10, 20],
+            'reg_alpha': [0, 0.01, 0.1],
+            'reg_lambda': [0, 0.01, 0.1],
         },
         'logistic_regression': {
             'C': [0.001, 0.01, 0.1, 1.0, 10.0, 100.0],
@@ -102,17 +110,20 @@ class SearchSpaceBuilder:
         'decision_tree': {
             'max_depth': [None, 5, 10, 20],
             'min_samples_split': [2, 5, 10],
+            'min_samples_leaf': [1, 2, 4],
             'criterion': ['gini', 'entropy'],
         },
         'catboost': {
-            'iterations': [50, 100, 200],
-            'learning_rate': [0.01, 0.05, 0.1],
-            'depth': [4, 6, 8],
+            'iterations': [100, 200, 400],
+            'learning_rate': [0.005, 0.01, 0.05, 0.1],
+            'depth': [4, 6, 8, 10],
+            'l2_leaf_reg': [1, 3, 5, 7],
         },
         'hist_gradient_boosting': {
-            'max_iter': [50, 100, 200],
-            'learning_rate': [0.01, 0.05, 0.1],
-            'max_depth': [None, 5, 10],
+            'max_iter': [100, 200, 400],
+            'learning_rate': [0.005, 0.01, 0.05, 0.1],
+            'max_depth': [None, 5, 10, 15],
+            'min_samples_leaf': [5, 10, 20],
         },
     }
 
@@ -129,29 +140,37 @@ class SearchSpaceBuilder:
         from scipy.stats import loguniform, randint, uniform
         RANDOM_SPACES: Dict[str, Dict[str, Any]] = {
             'random_forest': {
-                'n_estimators': randint(50, 500),
-                'max_depth': randint(3, 30),
+                'n_estimators': randint(100, 800),
+                'max_depth': randint(3, 40),
                 'min_samples_split': randint(2, 20),
+                'min_samples_leaf': randint(1, 10),
             },
             'gradient_boosting': {
-                'n_estimators': randint(50, 500),
-                'learning_rate': loguniform(1e-4, 0.5),
-                'max_depth': randint(2, 10),
-                'subsample': uniform(0.5, 0.5),
+                'n_estimators': randint(100, 800),
+                'learning_rate': loguniform(1e-4, 0.3),
+                'max_depth': randint(2, 12),
+                'subsample': uniform(0.6, 0.4),
+                'min_samples_leaf': randint(1, 10),
             },
             'xgboost': {
-                'n_estimators': randint(50, 500),
-                'learning_rate': loguniform(1e-4, 0.5),
+                'n_estimators': randint(100, 800),
+                'learning_rate': loguniform(1e-4, 0.3),
                 'max_depth': randint(3, 12),
-                'subsample': uniform(0.5, 0.5),
+                'subsample': uniform(0.6, 0.4),
                 'colsample_bytree': uniform(0.5, 0.5),
                 'gamma': loguniform(1e-8, 1.0),
+                'min_child_weight': randint(1, 10),
+                'reg_alpha': loguniform(1e-4, 1.0),
+                'reg_lambda': loguniform(1e-2, 10.0),
             },
             'lightgbm': {
-                'n_estimators': randint(50, 500),
-                'learning_rate': loguniform(1e-4, 0.5),
+                'n_estimators': randint(100, 800),
+                'learning_rate': loguniform(1e-4, 0.3),
                 'num_leaves': randint(10, 300),
-                'subsample': uniform(0.5, 0.5),
+                'subsample': uniform(0.6, 0.4),
+                'min_child_samples': randint(5, 30),
+                'reg_alpha': loguniform(1e-4, 1.0),
+                'reg_lambda': loguniform(1e-4, 1.0),
             },
             'logistic_regression': {
                 'C': loguniform(1e-4, 100),
@@ -171,30 +190,38 @@ class SearchSpaceBuilder:
         """Define Optuna trial suggest space for a model."""
         spaces: Dict[str, Callable] = {
             'random_forest': lambda t: {
-                'n_estimators': t.suggest_int('n_estimators', 50, 500),
-                'max_depth': t.suggest_int('max_depth', 2, 30),
+                'n_estimators': t.suggest_int('n_estimators', 100, 800),
+                'max_depth': t.suggest_int('max_depth', 2, 40),
                 'min_samples_split': t.suggest_int('min_samples_split', 2, 20),
+                'min_samples_leaf': t.suggest_int('min_samples_leaf', 1, 10),
                 'max_features': t.suggest_categorical('max_features', ['sqrt', 'log2']),
             },
             'gradient_boosting': lambda t: {
-                'n_estimators': t.suggest_int('n_estimators', 50, 500),
-                'learning_rate': t.suggest_float('learning_rate', 1e-4, 0.5, log=True),
-                'max_depth': t.suggest_int('max_depth', 2, 10),
-                'subsample': t.suggest_float('subsample', 0.5, 1.0),
+                'n_estimators': t.suggest_int('n_estimators', 100, 800),
+                'learning_rate': t.suggest_float('learning_rate', 1e-4, 0.3, log=True),
+                'max_depth': t.suggest_int('max_depth', 2, 12),
+                'subsample': t.suggest_float('subsample', 0.6, 1.0),
+                'min_samples_leaf': t.suggest_int('min_samples_leaf', 1, 10),
             },
             'xgboost': lambda t: {
-                'n_estimators': t.suggest_int('n_estimators', 50, 500),
-                'learning_rate': t.suggest_float('learning_rate', 1e-4, 0.5, log=True),
+                'n_estimators': t.suggest_int('n_estimators', 100, 800),
+                'learning_rate': t.suggest_float('learning_rate', 1e-4, 0.3, log=True),
                 'max_depth': t.suggest_int('max_depth', 3, 12),
-                'subsample': t.suggest_float('subsample', 0.5, 1.0),
+                'subsample': t.suggest_float('subsample', 0.6, 1.0),
                 'colsample_bytree': t.suggest_float('colsample_bytree', 0.5, 1.0),
                 'gamma': t.suggest_float('gamma', 1e-8, 1.0, log=True),
+                'min_child_weight': t.suggest_int('min_child_weight', 1, 10),
+                'reg_alpha': t.suggest_float('reg_alpha', 1e-4, 1.0, log=True),
+                'reg_lambda': t.suggest_float('reg_lambda', 1e-2, 10.0, log=True),
             },
             'lightgbm': lambda t: {
-                'n_estimators': t.suggest_int('n_estimators', 50, 500),
-                'learning_rate': t.suggest_float('learning_rate', 1e-4, 0.5, log=True),
+                'n_estimators': t.suggest_int('n_estimators', 100, 800),
+                'learning_rate': t.suggest_float('learning_rate', 1e-4, 0.3, log=True),
                 'num_leaves': t.suggest_int('num_leaves', 10, 300),
-                'subsample': t.suggest_float('subsample', 0.5, 1.0),
+                'subsample': t.suggest_float('subsample', 0.6, 1.0),
+                'min_child_samples': t.suggest_int('min_child_samples', 5, 30),
+                'reg_alpha': t.suggest_float('reg_alpha', 1e-4, 1.0, log=True),
+                'reg_lambda': t.suggest_float('reg_lambda', 1e-4, 1.0, log=True),
             },
             'logistic_regression': lambda t: {
                 'C': t.suggest_float('C', 1e-4, 100, log=True),
@@ -245,7 +272,7 @@ class HPOResult:
 class GridSearchNode:
     """Grid Search CV node."""
 
-    def __init__(self, cv: int = 5, scoring: Optional[str] = None,
+    def __init__(self, cv: int = 10, scoring: Optional[str] = None,
                  n_jobs: int = -1, verbose: int = 0):
         self.cv = cv
         self.scoring = scoring
@@ -302,7 +329,7 @@ class GridSearchNode:
 class RandomSearchNode:
     """Randomized Search CV node."""
 
-    def __init__(self, n_iter: int = 50, cv: int = 5,
+    def __init__(self, n_iter: int = 50, cv: int = 10,
                  scoring: Optional[str] = None, n_jobs: int = -1):
         self.n_iter = n_iter
         self.cv = cv
@@ -352,7 +379,7 @@ class RandomSearchNode:
 class OptunaSearchNode:
     """Optuna-based Bayesian hyperparameter optimization node."""
 
-    def __init__(self, n_trials: int = 100, cv: int = 5,
+    def __init__(self, n_trials: int = 100, cv: int = 10,
                  scoring: Optional[str] = None, direction: str = 'maximize',
                  timeout: Optional[float] = None, n_jobs: int = 1,
                  sampler_name: str = 'tpe'):
@@ -391,8 +418,12 @@ class OptunaSearchNode:
 
             try:
                 model = model_class(**params)
+                # Use StratifiedKFold for any classification scoring metric
+                is_classification = self.scoring and any(
+                    m in (self.scoring or '') for m in ['accuracy', 'f1', 'precision', 'recall', 'roc_auc']
+                )
                 cv_obj = StratifiedKFold(n_splits=self.cv, shuffle=True, random_state=42) \
-                    if self.scoring and 'accuracy' in (self.scoring or '') else \
+                    if is_classification else \
                     KFold(n_splits=self.cv, shuffle=True, random_state=42)
                 scores = cross_val_score(model, X, y, cv=cv_obj,
                                          scoring=self.scoring, n_jobs=self.n_jobs)
@@ -444,7 +475,7 @@ class OptunaSearchNode:
 class BayesianSearchNode:
     """Scikit-optimize based Bayesian search node."""
 
-    def __init__(self, n_iter: int = 50, cv: int = 5, scoring: Optional[str] = None, n_jobs: int = -1):
+    def __init__(self, n_iter: int = 50, cv: int = 10, scoring: Optional[str] = None, n_jobs: int = -1):
         if not HAS_SKOPT:
             raise ImportError("scikit-optimize not installed. Run: pip install scikit-optimize")
         self.n_iter = n_iter

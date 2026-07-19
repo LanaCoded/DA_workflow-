@@ -581,27 +581,68 @@ def auto_preprocess(df: pd.DataFrame, target_col: Optional[str] = None,
         df = df.drop(columns=datetime_cols)
         steps.append(f"Dropped {len(datetime_cols)} datetime columns")
 
-    # Handle missing values
+    # Drop columns that are 100% missing
+    all_missing_cols = df.columns[df.isnull().all()].tolist()
+    if all_missing_cols:
+        df = df.drop(columns=all_missing_cols)
+        steps.append(f"Dropped {len(all_missing_cols)} columns with 100% missing values")
+
+    # Update columns lists after drops
     numeric_cols = df.select_dtypes(include=[np.number]).columns.tolist()
     cat_cols = df.select_dtypes(include=['object', 'category']).columns.tolist()
 
+    # Drop constant columns (0 variance)
+    constant_cols = [col for col in df.columns if df[col].nunique(dropna=False) <= 1]
+    if constant_cols:
+        df = df.drop(columns=constant_cols)
+        numeric_cols = [c for c in numeric_cols if c not in constant_cols]
+        cat_cols = [c for c in cat_cols if c not in constant_cols]
+        steps.append(f"Dropped {len(constant_cols)} constant columns (zero variance)")
+
+    # Handle missing values safely
     if df.isnull().any().any():
-        df[numeric_cols] = df[numeric_cols].fillna(df[numeric_cols].median())
+        for col in numeric_cols:
+            if df[col].isnull().any():
+                med = df[col].median()
+                # Fallback to 0 if median is NaN
+                df[col] = df[col].fillna(med if not pd.isna(med) else 0)
+                
         for col in cat_cols:
-            df[col] = df[col].fillna(df[col].mode().iloc[0] if not df[col].mode().empty else 'unknown')
-        steps.append("Imputed missing values (median for numeric, mode for categorical)")
+            if df[col].isnull().any():
+                mod = df[col].mode()
+                val = mod.iloc[0] if not mod.empty else 'missing'
+                df[col] = df[col].fillna(val)
+        steps.append("Imputed missing values safely (median/0 for numeric, mode/'missing' for categorical)")
+
+    # Outlier clipping for numeric columns (1st and 99th percentiles)
+    if numeric_cols:
+        # Clip values to the 1% and 99% quantiles to handle extreme real-world outliers
+        lower_bounds = df[numeric_cols].quantile(0.01)
+        upper_bounds = df[numeric_cols].quantile(0.99)
+        # Using clip instead of boolean indexing for speed and safety
+        df[numeric_cols] = df[numeric_cols].clip(lower=lower_bounds, upper=upper_bounds, axis=1)
+        steps.append("Clipped numeric outliers at 1st and 99th percentiles")
 
     # Encode categorical columns
     if cat_cols:
         for col in cat_cols:
-            if df[col].nunique() <= 10:
+            n_unique = df[col].nunique()
+            if n_unique <= 15:
+                # One-hot encoding for low cardinality
                 df = pd.get_dummies(df, columns=[col], drop_first=True)
             else:
-                le = LabelEncoder()
-                df[col] = le.fit_transform(df[col].astype(str))
-        steps.append(f"Encoded {len(cat_cols)} categorical columns")
+                # Ordinal encoding (factorize) for high cardinality to prevent memory blowup
+                df[col] = pd.factorize(df[col].astype(str))[0]
+        steps.append(f"Encoded {len(cat_cols)} categorical columns (OHE for <=15 unique, Factorize for >15)")
 
     feature_names = df.columns.tolist()
+    
+    # If all features were dropped, create a dummy feature to prevent crashes
+    if not feature_names:
+        df['dummy_feature'] = 0.0
+        feature_names = ['dummy_feature']
+        steps.append("Added dummy feature because all real features were dropped")
+
     X = df.values.astype(np.float32)
 
     # Encode target if classification

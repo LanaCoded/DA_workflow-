@@ -710,19 +710,19 @@ class AutoMLOrchestrator:
             hpo_monitor = HPOVisualizationMonitor(str(LOGS_DIR / 'hpo'))
 
             if self.hpo_method == 'grid':
-                node = GridSearchNode(cv=5, scoring=scoring)
+                node = GridSearchNode(cv=10, scoring=scoring)
                 model = self._create_ml_model(model_name, task_type, y_train)
                 result = node.optimize(model, model_name, X_train, y_train)
 
             elif self.hpo_method == 'random':
-                node = RandomSearchNode(n_iter=self.hpo_trials, cv=5, scoring=scoring)
+                node = RandomSearchNode(n_iter=self.hpo_trials, cv=10, scoring=scoring)
                 model = self._create_ml_model(model_name, task_type, y_train)
                 result = node.optimize(model, model_name, X_train, y_train)
 
             elif self.hpo_method == 'optuna' and HAS_OPTUNA:
                 model_class = self._get_model_class(model_name, task_type)
                 fixed_params = {'random_state': 42, 'n_jobs': -1}
-                node = OptunaSearchNode(n_trials=self.hpo_trials, cv=5, scoring=scoring)
+                node = OptunaSearchNode(n_trials=self.hpo_trials, cv=10, scoring=scoring)
                 result = node.optimize(model_class, model_name, fixed_params, X_train, y_train)
 
                 # Log HPO convergence
@@ -733,7 +733,7 @@ class AutoMLOrchestrator:
 
             else:
                 # Fallback: random search
-                node = RandomSearchNode(n_iter=min(self.hpo_trials, 20), cv=5, scoring=scoring)
+                node = RandomSearchNode(n_iter=min(self.hpo_trials, 20), cv=10, scoring=scoring)
                 model = self._create_ml_model(model_name, task_type, y_train)
                 result = node.optimize(model, model_name, X_train, y_train)
 
@@ -780,7 +780,19 @@ class AutoMLOrchestrator:
                         continue
 
                     t_start = time.time()
-                    scores = cross_val_score(model, X_train, y_train, cv=5,
+                    # Use StratifiedKFold for classification, KFold for regression
+                    is_clf = task_type in [
+                        TaskType.BINARY_CLASSIFICATION,
+                        TaskType.MULTICLASS_CLASSIFICATION,
+                        TaskType.MULTILABEL_CLASSIFICATION,
+                    ]
+                    if is_clf:
+                        from sklearn.model_selection import StratifiedKFold
+                        cv_splitter = StratifiedKFold(n_splits=10, shuffle=True, random_state=42)
+                    else:
+                        from sklearn.model_selection import KFold
+                        cv_splitter = KFold(n_splits=10, shuffle=True, random_state=42)
+                    scores = cross_val_score(model, X_train, y_train, cv=cv_splitter,
                                            scoring=scoring, n_jobs=-1)
                     cv_time = time.time() - t_start
 
