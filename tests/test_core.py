@@ -1,7 +1,7 @@
 import pytest
 import pandas as pd
 import numpy as np
-from automl_core import TaskType, DataType, DatasetProfile, profile_dataset, auto_preprocess
+from automl.core import TaskType, DataType, DatasetProfile, profile_dataset, auto_preprocess
 
 def test_task_type_enum():
     assert TaskType.BINARY_CLASSIFICATION.value == 'binary_classification'

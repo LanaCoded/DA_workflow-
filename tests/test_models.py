@@ -1,6 +1,6 @@
 import pytest
-from automl_models_ml import ClassificationModelFactory, RegressionModelFactory
-from automl_core import TaskType
+from automl.models.ml import ClassificationModelFactory, RegressionModelFactory
+from automl.core import TaskType
 
 def test_ml_factory_classification():
     # Test instantiating a classification model

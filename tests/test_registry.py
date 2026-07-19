@@ -2,7 +2,7 @@ import pytest
 import os
 import uuid
 from sklearn.linear_model import LogisticRegression
-from automl_registry import ModelRegistry
+from automl.serving.registry import ModelRegistry
 
 def test_registry_registration(tmp_path):
     registry = ModelRegistry(registry_dir=str(tmp_path))

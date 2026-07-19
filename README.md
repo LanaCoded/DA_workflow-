@@ -10,24 +10,99 @@ The system provides fully automated capabilities spanning classical tabular Mach
 
 The system is built on a highly modular node-based architecture.
 
-1. **Stateful Orchestrator (`automl_orchestrator.py`)**: Utilizes `langgraph.graph.StateGraph` to manage the transition logic between Data Loading -> Profiling -> Routing -> Preprocessing -> Training -> Evaluation -> Reporting.
-2. **Intelligent Routing (`automl_intelligent_router.py`)**: Automatically detects dataset complexity and routes the pipeline to the optimal subset of models (Classical ML vs. Deep Learning vs. GPU-accelerated algorithms).
-3. **Model Factories (`automl_models_ml.py`, `automl_cv.py`)**: Encapsulates over 20+ distinct algorithms across Scikit-Learn, XGBoost, LightGBM, and PyTorch. Supports hyperparameter optimization natively.
-4. **Resilience & Fallbacks**: Employs an active Circuit Breaker (`automl_resilience.py`) to prevent cascading failures during grid search or intensive Deep Learning epochs.
-5. **Experiment Tracking**: Records hyperparameter metrics and loss curves into JSON payloads mapping to specific model runs.
-6. **Model Registry (`automl_registry.py`)**: An enterprise Model Registry that versions trained artifacts, tracks their tags (e.g., `latest`, `production`), and manages physical pickle/pth weights.
+1. **Stateful Orchestrator (`src/automl/orchestration/orchestrator.py`)**: Utilizes `langgraph.graph.StateGraph` to manage the transition logic between Data Loading -> Profiling -> Routing -> Preprocessing -> Training -> Evaluation -> Reporting.
+2. **Intelligent Routing (`src/automl/orchestration/router.py`)**: Automatically detects dataset complexity and routes the pipeline to the optimal subset of models (Classical ML vs. Deep Learning vs. GPU-accelerated algorithms).
+3. **Model Factories (`src/automl/models/`)**: Encapsulates 20+ distinct algorithms across Scikit-Learn, XGBoost, LightGBM, and PyTorch (`ml.py`, `dl.py`, `cv.py`, `nlp.py`, `timeseries.py`). Supports hyperparameter optimization natively.
+4. **Experiment Tracking (`src/automl/training/tracker.py`)**: Records hyperparameter metrics and loss curves into JSON payloads mapping to specific model runs.
+5. **Model Registry (`src/automl/serving/registry.py`)**: A Model Registry that versions trained artifacts, tracks their tags (e.g., `latest`, `production`), and manages physical pickle/pth weights.
+
+> For the full data-flow trace (how the state object moves node-to-node, how the
+> router decides, how inference resolves a model), see **[ARCHITECTURE.md](./ARCHITECTURE.md)**.
+
+---
+
+## 📁 Project Structure
+
+Installable `src`-layout package. Everything importable lives under the single
+`automl` package; tests, scripts and configs sit outside it.
+
+```
+.
+├── pyproject.toml              # package metadata, deps, extras, `automl` CLI entry point
+├── Dockerfile                  # 3.12-slim image, installs the package, runs gunicorn
+├── docker-compose.yml          # serving stack (maps automl_outputs, exposes :8000)
+├── requirements.txt            # legacy dep list (pyproject is the source of truth)
+├── configs/
+│   └── default_config.yaml     # default run configuration
+│
+├── src/automl/                 # ── the importable package ──
+│   ├── core.py                 # shared types: AutoMLState, enums, DatasetProfile,
+│   │                           #   metrics (compute_*), profiling, preprocessing, io
+│   ├── cli.py                  # argparse CLI: `train`, `serve`, `evaluate` (stub)
+│   │
+│   ├── models/                 # model factories (instantiate estimators)
+│   │   ├── ml.py               #   sklearn / xgboost / lightgbm / catboost + ensembles
+│   │   ├── dl.py               #   30+ PyTorch architectures, DEVICE, loss/activation
+│   │   ├── cv.py               #   image DataLoaders + augmentation (torchvision)
+│   │   ├── nlp.py              #   TF-IDF baseline + LSTM/Transformer + HuggingFace
+│   │   └── timeseries.py       #   ARIMA/SARIMA/Prophet + ML + LSTM/GRU forecasters
+│   │
+│   ├── training/               # training-time concerns
+│   │   ├── hyperparameter.py   #   HPO: grid / random / optuna / bayesian (cv=5)
+│   │   ├── tracker.py          #   experiment tracking (local CSV/JSON, MLflow, W&B, TB)
+│   │   └── monitor.py          #   live metrics buffers, curves, task-specific plots
+│   │
+│   ├── evaluation/             # scoring + reporting
+│   │   ├── evaluation.py       #   AutoEvaluator: metrics + composite eval PNGs
+│   │   └── dashboard.py        #   UnifiedDashboard: standalone Plotly HTML report
+│   │
+│   ├── orchestration/          # model selection + workflow control
+│   │   ├── router.py           #   IntelligentRouter: profile → ranked recommendations
+│   │   ├── orchestrator.py     #   AutoMLOrchestrator: LangGraph StateGraph + nodes
+│   │   └── pipeline.py         #   AutoMLPipeline: facade, detects task, dispatches
+│   │
+│   └── serving/                # persistence + inference
+│       ├── registry.py         #   ModelRegistry: versioned artifact store + tags
+│       └── api.py              #   FastAPI app: /health /models /model/{id} /predict
+│
+├── scripts/                    # standalone runnable examples (not part of the package)
+│   ├── run_cifar100.py         #   CV demo on CIFAR-100
+│   ├── run_comprehensive_demo.py
+│   ├── verify.py               #   smoke-check of a pipeline run
+│   └── verify_cv.py
+│
+├── tests/                      # pytest suite
+│   ├── test_core.py            #   profiling / preprocessing edge cases
+│   ├── test_models.py          #   factory instantiation
+│   ├── test_orchestrator.py    #   graph node transitions
+│   └── test_registry.py        #   artifact serialization + state
+│
+├── ARCHITECTURE.md             # full system architecture + data-flow trace
+└── automl_outputs/             # (gitignored) runtime artifacts: models, reports,
+                                #   registry, evaluation PNGs, dashboards, logs
+```
+
+**Runtime layering** (no layer depends on one above it):
+`core` → `models` → `training` / `evaluation` → `orchestration` → `serving` → `cli`.
 
 ---
 
 ## 🚀 Quick Start (Command Line Interface)
 
-The Enterprise CLI provides direct terminal access to training and serving commands without writing Python wrapper scripts.
+The CLI provides direct terminal access to training and serving commands without writing Python wrapper scripts.
+
+### 0. Installation
+Install the package in editable mode. This registers the `automl` console command. Add extras as needed (`.[all]`, `.[deep]`, `.[boost]`, `.[serving]`, ...).
+
+```bash
+pip install -e ".[all]"
+```
 
 ### 1. Training a Model
 Train an end-to-end model on a local CSV dataset. The orchestrator will automatically clean, impute, encode, train, and register the winning model into production.
 
 ```bash
-python automl_cli.py train --data path/to/dataset.csv --target "target_column" --budget fast
+automl train --data path/to/dataset.csv --target "target_column" --budget fast
 ```
 **Arguments:**
 - `--data`: Path to the CSV dataset.
@@ -39,7 +114,7 @@ python automl_cli.py train --data path/to/dataset.csv --target "target_column" -
 Launch the built-in FastAPI web server to expose your production model.
 
 ```bash
-python automl_cli.py serve
+automl serve
 ```
 
 ---
@@ -98,7 +173,7 @@ The platform implements a highly comprehensive PyTest suite, ensuring that any m
 
 **Run the tests locally:**
 ```bash
-pytest tests/ --cov=./
+pytest --cov=automl
 ```
 Tests evaluate:
 - Data profiling edge-cases (missing values, datatype imputation).
