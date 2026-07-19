@@ -1,0 +1,52 @@
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "automl"
+version = "0.1.0"
+description = "Automated Machine Learning toolkit orchestrated with LangGraph, exposing a CLI and a FastAPI serving layer."
+readme = "README.md"
+# 3.12+ required: dashboard.py uses PEP 701 nested-quote f-strings.
+requires-python = ">=3.12"
+license = { text = "MIT" }
+
+# Lightweight core: always required. Heavy / domain-specific stacks live in
+# extras below, matching the optional-import guards in the codebase
+# (HAS_TORCH, HAS_LANGGRAPH, "Plotly not installed", etc.).
+dependencies = [
+    "numpy",
+    "pandas",
+    "scikit-learn",
+    "pydantic",
+    "langgraph",
+]
+
+[project.optional-dependencies]
+boost = ["xgboost", "lightgbm", "catboost"]
+deep = ["torch", "torchvision", "transformers", "Pillow"]
+timeseries = ["statsmodels", "prophet"]
+tuning = ["optuna"]
+tracking = ["mlflow", "tensorboard"]
+viz = ["matplotlib", "plotly", "Jinja2"]
+serving = ["fastapi", "uvicorn"]
+dev = ["pytest", "pytest-cov", "flake8"]
+all = [
+    "xgboost", "lightgbm", "catboost",
+    "torch", "torchvision", "transformers", "Pillow",
+    "statsmodels", "prophet",
+    "optuna",
+    "mlflow", "tensorboard",
+    "matplotlib", "plotly", "Jinja2",
+    "fastapi", "uvicorn",
+]
+
+[project.scripts]
+automl = "automl.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src"]

@@ -1,7 +1,7 @@
 import pytest
 import pandas as pd
-from automl_core import TaskType
-from automl_orchestrator import AutoMLOrchestrator
+from automl.core import TaskType
+from automl.orchestration.orchestrator import AutoMLOrchestrator
 
 def test_orchestrator_initialization():
     orchestrator = AutoMLOrchestrator(budget='fast')
