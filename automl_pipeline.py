@@ -28,112 +28,118 @@ OUTPUT_DIR = Path('./automl_outputs')
 OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
 
 
+
+
+
 # ==================== DATASET GENERATORS ====================
 
-def make_regression_data(n_samples: int = 2000, n_features: int = 20) -> pd.DataFrame:
-    """Generate synthetic regression dataset."""
-    rng = np.random.RandomState(42)
-    X = rng.randn(n_samples, n_features)
-    noise = rng.randn(n_samples) * 0.1
-    coef = rng.randn(n_features)
-    y = X @ coef + np.sin(X[:, 0] * 2) + noise
-    df = pd.DataFrame(X, columns=[f'feat_{i}' for i in range(n_features)])
-    df['target'] = y
-    return df
+# def make_regression_data(n_samples: int = 2000, n_features: int = 20) -> pd.DataFrame:
+#     """Generate synthetic regression dataset."""
+#     rng = np.random.RandomState(42)
+#     X = rng.randn(n_samples, n_features)
+#     noise = rng.randn(n_samples) * 0.1
+#     coef = rng.randn(n_features)
+#     y = X @ coef + np.sin(X[:, 0] * 2) + noise
+#     df = pd.DataFrame(X, columns=[f'feat_{i}' for i in range(n_features)])
+#     df['target'] = y
+#     return df
 
 
-def make_binary_classification_data(n_samples: int = 2000) -> pd.DataFrame:
-    """Generate synthetic binary classification dataset."""
-    from sklearn.datasets import make_classification
-    X, y = make_classification(
-        n_samples=n_samples, n_features=20, n_informative=12,
-        n_redundant=4, flip_y=0.05, random_state=42
-    )
-    df = pd.DataFrame(X, columns=[f'feat_{i}' for i in range(X.shape[1])])
-    df['target'] = y
-    return df
+# def make_binary_classification_data(n_samples: int = 2000) -> pd.DataFrame:
+#     """Generate synthetic binary classification dataset."""
+#     from sklearn.datasets import make_classification
+#     X, y = make_classification(
+#         n_samples=n_samples, n_features=20, n_informative=12,
+#         n_redundant=4, flip_y=0.05, random_state=42
+#     )
+#     df = pd.DataFrame(X, columns=[f'feat_{i}' for i in range(X.shape[1])])
+#     df['target'] = y
+#     return df
 
 
-def make_multiclass_data(n_samples: int = 2000, n_classes: int = 5) -> pd.DataFrame:
-    """Generate synthetic multiclass dataset."""
-    from sklearn.datasets import make_classification
-    X, y = make_classification(
-        n_samples=n_samples, n_features=20, n_informative=15, n_redundant=3,
-        n_classes=n_classes, n_clusters_per_class=1, random_state=42
-    )
-    df = pd.DataFrame(X, columns=[f'feat_{i}' for i in range(X.shape[1])])
-    df['target'] = y
-    return df
+# def make_multiclass_data(n_samples: int = 2000, n_classes: int = 5) -> pd.DataFrame:
+#     """Generate synthetic multiclass dataset."""
+#     from sklearn.datasets import make_classification
+#     X, y = make_classification(
+#         n_samples=n_samples, n_features=20, n_informative=15, n_redundant=3,
+#         n_classes=n_classes, n_clusters_per_class=1, random_state=42
+#     )
+#     df = pd.DataFrame(X, columns=[f'feat_{i}' for i in range(X.shape[1])])
+#     df['target'] = y
+#     return df
 
 
-def make_clustering_data(n_samples: int = 1000, n_clusters: int = 4) -> pd.DataFrame:
-    """Generate synthetic clustering dataset."""
-    from sklearn.datasets import make_blobs
-    X, y = make_blobs(n_samples=n_samples, n_features=6, centers=n_clusters,
-                       cluster_std=1.5, random_state=42)
-    df = pd.DataFrame(X, columns=[f'feat_{i}' for i in range(X.shape[1])])
-    return df
+# def make_clustering_data(n_samples: int = 1000, n_clusters: int = 4) -> pd.DataFrame:
+#     """Generate synthetic clustering dataset."""
+#     from sklearn.datasets import make_blobs
+#     X, y = make_blobs(n_samples=n_samples, n_features=6, centers=n_clusters,
+#                        cluster_std=1.5, random_state=42)
+#     df = pd.DataFrame(X, columns=[f'feat_{i}' for i in range(X.shape[1])])
+#     return df
 
 
-def make_timeseries_data(n_steps: int = 500) -> pd.DataFrame:
-    """Generate synthetic seasonal time-series dataset."""
-    rng = np.random.RandomState(42)
-    t = np.arange(n_steps)
-    trend = 0.02 * t
-    seasonal = 5 * np.sin(2 * np.pi * t / 24) + 2 * np.sin(2 * np.pi * t / 7)
-    noise = rng.randn(n_steps) * 0.5
-    y = trend + seasonal + noise + 20
-    dates = pd.date_range(start='2022-01-01', periods=n_steps, freq='h')
-    df = pd.DataFrame({'date': dates, 'value': y})
-    return df
+# def make_timeseries_data(n_steps: int = 500) -> pd.DataFrame:
+#     """Generate synthetic seasonal time-series dataset."""
+#     rng = np.random.RandomState(42)
+#     t = np.arange(n_steps)
+#     trend = 0.02 * t
+#     seasonal = 5 * np.sin(2 * np.pi * t / 24) + 2 * np.sin(2 * np.pi * t / 7)
+#     noise = rng.randn(n_steps) * 0.5
+#     y = trend + seasonal + noise + 20
+#     dates = pd.date_range(start='2022-01-01', periods=n_steps, freq='h')
+#     df = pd.DataFrame({'date': dates, 'value': y})
+#     return df
 
 
-def make_nlp_data(n_samples: int = 800) -> pd.DataFrame:
-    """Generate synthetic sentiment NLP dataset."""
-    rng = np.random.RandomState(42)
-    positive_words = [
-        'excellent service great product love amazing wonderful fantastic outstanding',
-        'highly recommend best purchase happy satisfied delighted superb quality',
-        'perfect gift brilliant innovative impressive responsive helpful friendly',
-        'awesome experience incredible value worth buying top notch premium',
-    ]
-    negative_words = [
-        'terrible awful horrible worst disappointed broken defective poor',
-        'waste money useless disappointing bad quality unreliable returned refund',
-        'never again frustrating defective missing parts arrived damaged broken',
-        'horrible experience slow shipping wrong item cheap material poor quality',
-    ]
-    texts, labels = [], []
-    for _ in range(n_samples):
-        label = rng.randint(0, 2)
-        pool = positive_words if label == 1 else negative_words
-        base = pool[rng.randint(0, len(pool))]
-        words = base.split()
-        rng.shuffle(words)
-        texts.append(' '.join(words[:rng.randint(5, 12)]))
-        labels.append(label)
-    return pd.DataFrame({'text': texts, 'label': labels})
+# def make_nlp_data(n_samples: int = 800) -> pd.DataFrame:
+#     """Generate synthetic sentiment NLP dataset."""
+#     rng = np.random.RandomState(42)
+#     positive_words = [
+#         'excellent service great product love amazing wonderful fantastic outstanding',
+#         'highly recommend best purchase happy satisfied delighted superb quality',
+#         'perfect gift brilliant innovative impressive responsive helpful friendly',
+#         'awesome experience incredible value worth buying top notch premium',
+#     ]
+#     negative_words = [
+#         'terrible awful horrible worst disappointed broken defective poor',
+#         'waste money useless disappointing bad quality unreliable returned refund',
+#         'never again frustrating defective missing parts arrived damaged broken',
+#         'horrible experience slow shipping wrong item cheap material poor quality',
+#     ]
+#     texts, labels = [], []
+#     for _ in range(n_samples):
+#         label = rng.randint(0, 2)
+#         pool = positive_words if label == 1 else negative_words
+#         base = pool[rng.randint(0, len(pool))]
+#         words = base.split()
+#         rng.shuffle(words)
+#         texts.append(' '.join(words[:rng.randint(5, 12)]))
+#         labels.append(label)
+#     return pd.DataFrame({'text': texts, 'label': labels})
 
 
-def load_breast_cancer_data() -> pd.DataFrame:
-    """Load the sklearn breast cancer dataset."""
-    from sklearn.datasets import load_breast_cancer
-    data = load_breast_cancer()
-    df = pd.DataFrame(data.data, columns=data.feature_names)
-    df['target'] = data.target
-    return df
+# def load_breast_cancer_data() -> pd.DataFrame:
+#     """Load the sklearn breast cancer dataset."""
+#     from sklearn.datasets import load_breast_cancer
+#     data = load_breast_cancer()
+#     df = pd.DataFrame(data.data, columns=data.feature_names)
+#     df['target'] = data.target
+#     return df
 
 
-def load_iris_data() -> pd.DataFrame:
-    """Load the sklearn iris dataset."""
-    from sklearn.datasets import load_iris
-    data = load_iris()
-    df = pd.DataFrame(data.data, columns=data.feature_names)
-    df['target'] = data.target
-    return df
+# def load_iris_data() -> pd.DataFrame:
+#     """Load the sklearn iris dataset."""
+#     from sklearn.datasets import load_iris
+#     data = load_iris()
+#     df = pd.DataFrame(data.data, columns=data.feature_names)
+#     df['target'] = data.target
+#     return df
 
 
 # ==================== AUTOML PIPELINE ====================
+
+
+
 
 class AutoMLPipeline:
     """High-level end-to-end AutoML pipeline with demo task runners."""
@@ -142,7 +148,7 @@ class AutoMLPipeline:
         self,
         budget: str = 'medium',         # 'fast', 'medium', 'full'
         hpo_method: str = 'random',     # 'grid', 'random', 'optuna'
-        hpo_trials: int = 20,
+        hpo_trials: int = 50,
         use_tensorboard: bool = False,
         use_mlflow: bool = False,
         open_dashboard: bool = True,
@@ -161,9 +167,56 @@ class AutoMLPipeline:
         self.dashboard = UnifiedDashboard(str(OUTPUT_DIR / 'dashboard'))
         self._results: Dict[str, Any] = {}
 
-    # ─── Regression Demo ──────────────────────────────────────────────────────
 
-    def run_regression_demo(self, df: Optional[pd.DataFrame] = None,
+
+
+
+
+    def is_binary(self, df: pd.DataFrame, target_col: str = 'target') -> bool:
+        """Safely verifies if a specific column in a DataFrame is binary."""
+        # 1. Protect against an empty or missing DataFrame
+        if df is None or df.empty:
+            logger.error("The provided DataFrame is empty or None.")
+            return False
+
+        # 2. Protect against an incorrect or missing column name
+        if target_col not in df.columns:
+            logger.error(f"Target column '{target_col}' not found in the DataFrame columns.")
+            return True
+
+        # 3. Safely calculate the unique values, excluding missing/null values
+        unique_count = df[target_col].nunique(dropna=True)
+    
+        # 4. Strictly return True only if there are exactly 2 unique classes
+        
+        return unique_count == 2
+
+    def is_clustering_task(self, df: pd.DataFrame, target_col: Optional[str] = None) -> bool:
+        """Returns True if no target column is provided, signaling unsupervised clustering."""
+        return target_col is None or target_col not in df.column
+    
+    def is_anomaly_detection(self, df: pd.DataFrame, target_col: str, threshold: float = 0.01) -> bool:
+        """Returns True if the minority class is smaller than the threshold percentage."""
+        if df[target_col].nunique() != 2:
+            return False
+        value_counts = df[target_col].value_counts(normalize=True)
+        return value_counts.min() < threshold
+
+    def is_multilabel_task(self, target_col: Any) -> bool:
+        """Returns True if target_col is a list or tuple of multiple target columns."""
+        return isinstance(target_col, (list, tuple)) and len(target_col) > 1
+
+    def is_high_cardinality(self, df: pd.DataFrame, target_col: str, max_classes: int = 50) -> bool:
+        """Returns True if classification target exceeds a manageable number of classes."""
+        return not pd.api.types.is_numeric_dtype(df[target_col]) and df[target_col].nunique() > max_classes
+
+
+
+
+
+
+
+    def run_regression(self, df: Optional[pd.DataFrame] = None,
                             target_col: str = 'target',
                             include_hpo: bool = True) -> Dict[str, Any]:
         """Run regression pipeline demo."""
@@ -172,8 +225,7 @@ class AutoMLPipeline:
         print("="*60)
 
         if df is None:
-            df = make_regression_data()
-            print(f"  Using synthetic regression data: {df.shape}")
+            raise ValueError("Input DataFrame is None or empty")
 
         result = self.orchestrator.run(
             {'df': df, 'target_col': target_col, 'task_type': TaskType.REGRESSION},
@@ -182,20 +234,27 @@ class AutoMLPipeline:
         self._save_and_launch(result, 'regression')
         self._results['regression'] = result
         return result
+    
+    # ─── Binary Classification  ───────────────────────────────────────────
 
-    # ─── Binary Classification Demo ───────────────────────────────────────────
-
-    def run_binary_demo(self, df: Optional[pd.DataFrame] = None,
+    def run_binary(self, df: Optional[pd.DataFrame] = None,
                         target_col: str = 'target',
                         include_hpo: bool = True) -> Dict[str, Any]:
-        """Run binary classification pipeline demo."""
+        """Run binary classification pipeline """
         print("\n" + "="*60)
-        print("  🔵 BINARY CLASSIFICATION DEMO")
+        print("  🔵 BINARY CLASSIFICATION ")
         print("="*60)
-
-        if df is None:
-            df = load_breast_cancer_data()
-            print(f"  Using Breast Cancer dataset: {df.shape}")
+        
+        try:
+            if df is None or df.empty:
+                raise ValueError("Input DataFrame is None or empty.")
+        except Exception as e:
+            print(f"  [ERROR] {e}")
+            raise
+            
+        # if df is None:
+        #     df = load_breast_cancer_data()
+        #     print(f"  Using Breast Cancer dataset: {df.shape}")
 
         result = self.orchestrator.run(
             {'df': df, 'target_col': target_col, 'task_type': TaskType.BINARY_CLASSIFICATION},
@@ -205,18 +264,22 @@ class AutoMLPipeline:
         self._results['binary'] = result
         return result
 
-    # ─── Multiclass Classification Demo ───────────────────────────────────────
 
-    def run_multiclass_demo(self, df: Optional[pd.DataFrame] = None,
+
+
+
+
+    # ─── Multiclass Classification ───────────────────────────────────────
+
+    def run_multiclass(self, df: Optional[pd.DataFrame] = None,
                             target_col: str = 'target') -> Dict[str, Any]:
-        """Run multiclass classification pipeline demo."""
+        """Run multiclass classification pipeline """
         print("\n" + "="*60)
-        print("  🌈 MULTICLASS CLASSIFICATION DEMO")
+        print(" MULTICLASS CLASSIFICATION DEMO")
         print("="*60)
 
         if df is None:
-            df = load_iris_data()
-            print(f"  Using Iris dataset: {df.shape}")
+            raise ValueError("Input DataFrame is None or empty.")
 
         result = self.orchestrator.run(
             {'df': df, 'target_col': target_col, 'task_type': TaskType.MULTICLASS_CLASSIFICATION},
@@ -225,18 +288,27 @@ class AutoMLPipeline:
         self._save_and_launch(result, 'multiclass')
         self._results['multiclass'] = result
         return result
+    
+
+
+
+
+
+
 
     # ─── Clustering Demo ──────────────────────────────────────────────────────
 
-    def run_clustering_demo(self, df: Optional[pd.DataFrame] = None) -> Dict[str, Any]:
+    def run_clustering(self, df: Optional[pd.DataFrame] = None) -> Dict[str, Any]:
         """Run clustering pipeline demo."""
         print("\n" + "="*60)
         print("  🔵 CLUSTERING DEMO")
         print("="*60)
 
+        # if df is None:
+        #     # df = make_clustering_data()
+        #     # print(f"  Using synthetic clustering data: {df.shape}")
         if df is None:
-            df = make_clustering_data()
-            print(f"  Using synthetic clustering data: {df.shape}")
+            raise ValueError("Input DataFrame is None or empty.")
 
         result = self.orchestrator.run(
             {'df': df, 'target_col': None, 'task_type': TaskType.CLUSTERING}
@@ -244,18 +316,28 @@ class AutoMLPipeline:
         self._save_and_launch(result, 'clustering')
         self._results['clustering'] = result
         return result
+    
+
+
+
+
+
 
     # ─── Time-Series Demo ─────────────────────────────────────────────────────
 
-    def run_timeseries_demo(self, df: Optional[pd.DataFrame] = None) -> Dict[str, Any]:
+    def run_timeseries(self, df: Optional[pd.DataFrame] = None) -> Dict[str, Any]:
         """Run time-series forecasting pipeline demo."""
         print("\n" + "━"*60)
         print("  [CHART] TIME-SERIES FORECASTING DEMO")
         print("━"*60)
 
+        # if df is None:
+            # df = make_timeseries_data()
+            # print(f"  Using synthetic time-series data: {df.shape}"
+            # ai made crap
         if df is None:
-            df = make_timeseries_data()
-            print(f"  Using synthetic time-series data: {df.shape}")
+            raise ValueError("Input DataFrame is None or empty.")
+
 
         result = self.orchestrator.run_timeseries_pipeline(
             {'df': df, 'target_col': 'value', 'task_type': TaskType.TIMESERIES_FORECASTING}
@@ -264,17 +346,26 @@ class AutoMLPipeline:
         self._results['timeseries'] = result
         return result
 
+
+
+
+
+
+
     # ─── NLP Demo ─────────────────────────────────────────────────────────────
 
-    def run_nlp_demo(self, df: Optional[pd.DataFrame] = None) -> Dict[str, Any]:
+    def run_nlp(self, df: Optional[pd.DataFrame] = None) -> Dict[str, Any]:
         """Run NLP text classification pipeline demo."""
         print("\n" + "━"*60)
         print("  💬 NLP TEXT CLASSIFICATION DEMO")
         print("━"*60)
 
+        # if df is None:
+        #     df = make_nlp_data()
+        #     print(f"  Using synthetic sentiment data: {df.shape}")
         if df is None:
-            df = make_nlp_data()
-            print(f"  Using synthetic sentiment data: {df.shape}")
+            raise ValueError("Input DataFrame is None or empty.")
+        
 
         from automl_nlp import TFIDFClassifier, NLPModelFactory
         from sklearn.model_selection import train_test_split
@@ -323,10 +414,17 @@ class AutoMLPipeline:
         self._save_and_launch(result, 'nlp')
         self._results['nlp'] = result
         return result
+    
+
+
+
+
+
+
 
     # ─── DL Tabular Demo ──────────────────────────────────────────────────────
 
-    def run_tabular_dl_demo(self, df: Optional[pd.DataFrame] = None,
+    def run_tabular_dl(self, df: Optional[pd.DataFrame] = None,
                             target_col: str = 'target') -> Dict[str, Any]:
         """Run Tabular Deep Learning pipeline demo."""
         print("\n" + "━"*60)
@@ -350,6 +448,13 @@ class AutoMLPipeline:
         self._save_and_launch(result, 'tabular_dl')
         self._results['tabular_dl'] = result
         return result
+    
+
+
+
+
+
+
 
     # ─── HPO Demo ─────────────────────────────────────────────────────────────
 
@@ -371,6 +476,15 @@ class AutoMLPipeline:
         self._save_and_launch(result, 'hpo')
         self._results['hpo'] = result
         return result
+    
+
+
+
+
+
+
+
+
 
     # ─── Full Demo Suite ──────────────────────────────────────────────────────
 
@@ -425,6 +539,15 @@ class AutoMLPipeline:
         print("="*72 + "\n")
 
         return all_results
+    
+
+
+
+
+
+
+
+
 
     # ─── Helpers ──────────────────────────────────────────────────────────────
 
@@ -500,6 +623,13 @@ class AutoMLPipeline:
         print()
 
 
+
+
+
+
+
+
+
 # ==================== STANDALONE ENTRY POINT ====================
 
 def main():
@@ -514,25 +644,64 @@ def main():
         hpo_trials=20,
         open_dashboard=True,
     )
+    if self.is_clustering_task(df, target_col):
+        task_type = TaskType.CLUSTERING
+    elif self.is_multilabel_task(target_col):
+        task_type = TaskType.MULTILABEL_CLASSIFICATION
+    elif self.is_anomaly_detection(df, target_col):
+        task_type = TaskType.ANOMALY_DETECTION
+    elif self.is_binary:  # Your existing logic
+        task_type = TaskType.BINARY_CLASSIFICATION
 
-    # Primary demo: breast cancer binary classification
-    print("\n  Running: Binary Classification on Breast Cancer Dataset")
-    result = pipeline.run_binary_demo(include_hpo=True)
+
+b
+    # # Primary demo: breast cancer binary classification
+    # print("\n  Running: Binary Classification on Breast Cancer Dataset")
+    # result = pipeline.run_binary_demo(include_hpo=True)
 
     # Quick regression demo
-    print("\n  Running: Regression on Synthetic Data")
-    reg_result = pipeline.run_regression_demo(include_hpo=False)
+    # print("\n  Running: Regression on Synthetic Data")
+    # reg_result = pipeline.run_regression_demo(include_hpo=False)
 
-    # Quick multiclass demo
-    print("\n  Running: Multiclass Classification on Iris")
-    mc_result = pipeline.run_multiclass_demo()
+    # # Quick multiclass demo
+    # print("\n  Running: Multiclass Classification on Iris")
+    # mc_result = pipeline.run_multiclass_demo()
 
-    # Quick clustering demo
-    print("\n  Running: Clustering on Synthetic Blobs")
-    cl_result = pipeline.run_clustering_demo()
+    # # Quick clustering demo
+    # print("\n  Running: Clustering on Synthetic Blobs")
+    # cl_result = pipeline.run_clustering_demo()
 
-    return result
+    # return result
 
 
 if __name__ == '__main__':
     main()
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+# # if self.is_clustering_task(df, target_col):
+#     task_type = TaskType.CLUSTERING
+# elif self.is_multilabel_task(target_col):
+#     task_type = TaskType.MULTILABEL_CLASSIFICATION
+# elif self.is_anomaly_detection(df, target_col):
+#     task_type = TaskType.ANOMALY_DETECTION
+# elif self.is_binary:  # Your existing logic
+#     task_type = TaskType.BINARY_CLASSIFICATION
+# # 

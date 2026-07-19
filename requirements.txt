@@ -32,3 +32,6 @@ tensorboard
 # Reporting & Visualization
 Jinja2
 matplotlib
+
+# uvicorn
+uvicorn
